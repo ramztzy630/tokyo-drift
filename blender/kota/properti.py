@@ -124,7 +124,7 @@ k = K(); k.tab((0, 0, 0), (.10, 1.9, .05), .15, (.13, .10, .075), 8, .10); A0 = 
 for i in range(9):
     a = i * .7 + R.normal(0, .15); u = Vector((math.cos(a), 0, math.sin(a))); p = A0 + u * (.7 + .5 * R.random()) + Vector((0, 1.5 + .7 * R.random(), 0)); k.tab(A0, p, .05, (.13, .10, .075), 5, .02)
     for j in range(8):
-        b = a + R.normal(0, .55); v = Vector((math.cos(b), 0, math.sin(b))); q = p + v * (.15 + .65 * R.random()) + Vector((0, .35 * R.random(), 0)); n = 5; pj = 1.3 + 1.1 * R.random(); c = hsv(.21 + R.normal(0, .015), .60, .20 + .16 * R.random()); w = Vector((-v.z, 0, v.x)) * (.055 + .05 * R.random()); T0 = [q + v * (.32 * math.sin(t * 1.5)) - Vector((0, pj * t ** 1.25, 0)) for t in np.linspace(0, 1, n)]
+        b = a + R.normal(0, .55); v = Vector((math.cos(b), 0, math.sin(b))); q = p + v * (.15 + .65 * R.random()) + Vector((0, .35 * R.random(), 0)); n = 5; pj = 1.3 + 1.1 * R.random(); c = hsv(.235 + R.normal(0, .015), .60, .11 + .10 * R.random()); w = Vector((-v.z, 0, v.x)) * (.055 + .05 * R.random()); T0 = [q + v * (.32 * math.sin(t * 1.5)) - Vector((0, pj * t ** 1.25, 0)) for t in np.linspace(0, 1, n)]
         for h, (e, g) in enumerate(zip(T0, T0[1:])):
             t = bmesh.new(); z = [t.verts.new(o) for o in (e - w, e + w, g + w * (1 - .16 * h), g - w * (1 - .16 * h))]; t.faces.new(z); k._masuk(t, c, 0, False)
 [k.bola((.10 + math.cos(i * 1.26) * .55, 3.55 + .2 * (i % 2), .05 + math.sin(i * 1.26) * .55), .62, tuple(np.array(hsv(.22, .6, .09))), kasar=.12) for i in range(6)]; k.box((-.6, 0, -.6), (.6, .06, .6), (.10, .07, .05)); k.selesai('yanagi', 1.8)

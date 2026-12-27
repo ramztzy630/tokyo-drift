@@ -39,6 +39,8 @@ def side(z, y):
     return w
 def atap(x, z):
     r = ROOF(z + melintang(z) * x * x) - x * x * (.17 + .02 * ss(-.8, -1.6, z)); return r
+PANELX = tab([(0,.86),(.2,.855),(.35,.835),(.48,.80),(.58,.745),(.66,.66),(1.4,.60)], .03, 0, 1.4, 700)
+def cekung(x, y): return .034 * ss(.030, -.026, smax(x - PANELX(y), y - .655, .05)) * ss(.05, .14, y)      # panel tengah bumper belakang masuk ke dalam, sayap spatbor membingkainya
 def field(x, y, z):
     ny = lambda f, a, b: f / np.sqrt(1 + a * a + b * b); d = 1e-3
     h = deck(x, z); top = ny(y - h, (deck(x + d, z) - h) / d, (deck(x, z + d) - h) / d)
@@ -47,7 +49,7 @@ def field(x, y, z):
     r = atap(x, z); rt = ny(y - r, (atap(x + d, z) - r) / d, (atap(x, z + d) - r) / d)
     g = CABY(y) + CABZ(z); gs = ny(x - g, (CABZ(z + d) - CABZ(z)) / d, (CABY(y + d) - CABY(y)) / d); cab = smax(rt, gs, .055)
     body = smin(body, cab, .014 + .13 * ss(-.55, -1.25, z))
-    t0 = TAILZ(y) + TAILP(x); tail = ny(t0 - z, (TAILP(x + d) - TAILP(x)) / d, np.clip((TAILZ(y + d) - TAILZ(y)) / d, -1.5, 1.5)); body = smax(body, tail, .026)
+    t0 = TAILZ(y) + TAILP(x) + cekung(x, y); tail = ny(t0 - z, (TAILP(x + d) - TAILP(x)) / d, np.clip((TAILZ(y + d) - TAILZ(y)) / d, -1.5, 1.5)); body = smax(body, tail, .026)
     return smax(body, FLOOR(z) - y, .02)
 def pakai(): bodi.pakai(field, (1.03, .08, 1.24, -2.32, 2.46))
 def persegi(cx, cy, a, b, r=.4, n=3):
@@ -105,7 +107,7 @@ def rakit_mobil(h=.013):
     K.f, K.l = K.f[K.l != 'buang'], K.l[K.l != 'buang']
     # ---- keluarkan panel ----
     P = lambda *a, **k: dua(K.ambil(*a, **k)); add('cat', P('cat'), P('plat', geser=-.014, dinding=True, arah=(0, 0, -1))); add('piano', P('piano'), P('bingkai', geser=-.001)); add('kaca', P('kaca', geser=-.002)); add('hitam', P('hitam', geser=-.002, dinding=True))
-    add('gelap', P('intake', geser=-.095, dinding=True, arah=(.8, 0, .6)), P('grill', geser=-.085, dinding=True, arah=(0, 0, 1)), P('lubang', geser=-.06, dinding=True, arah=(0, 0, -1)), P('jala', geser=-.028, dinding=True)); add('karbon', P('rangka', geser=.010, dinding=True)); add('gelap', P('ceruk', geser=-.012, dinding=True)); add('merah', P('cincinlampu', geser=.004, dinding=True)); add('gelap', P('kacalampu', geser=-.012, dinding=True)); add('merah2', P('pantul', geser=.012, dinding=True))
+    add('gelap', P('intake', geser=-.095, dinding=True, arah=(.8, 0, .6)), P('grill', geser=-.085, dinding=True, arah=(0, 0, 1)), P('lubang', geser=-.06, dinding=True, arah=(0, 0, -1)), P('jala', geser=-.028, dinding=True)); add('karbon', P('rangka', geser=.026, dinding=True)); add('gelap', P('ceruk', geser=-.012, dinding=True)); add('merah', P('cincinlampu', geser=.004, dinding=True)); add('gelap', P('kacalampu', geser=-.012, dinding=True)); add('merah2', P('pantul', geser=.028, dinding=True))
     kisi_hex(add, gl, 2, 2.46, 1.5, .030, .042, .0038, 1); kisi_hex(add, gt, 2, 2.46, 1.5, .030, .042, .0038, 1); kisi_hex(add, [(-.012, .578), (.222, .578), (.215, .512), (-.012, .512)], 2, -2.4, -1.5, .010, .029, .0032, -1); kisi_hex(add, halus([(.42, .50), (.55, .515), (.73, .505), (.785, .468), (.795, .422), (.51, .422), (.44, .452)], 1), 2, -2.4, -1.5, .010, .029, .0032, -1); kisi_hex(add, halus(pojok, 1), 1, 1.3, .5, .008, .029, .0032, 1); kisi_hex(add, it, 0, 1.05, .5, .045, .038, .0038, 1)
     # ---- isi lampu depan: rumah, garis DRL berbentuk C, tiga proyektor ----
     lv, lf, ln = K.ambil('lampu'); add('mika', dua((lv + ln * .001, lf, ln))); add('gelap', P('lampu', geser=-.040, dinding=True))
@@ -138,9 +140,9 @@ def rakit_mobil(h=.013):
     # ---- rok samping ----
     add('karbon', dua(sapu(lengkung([(.955, .122, .90), (.958, .120, .5), (.955, .120, 0), (.955, .120, -.45), (.968, .124, -.86)], 18), [(-.012, .000), (-.008, .008), (.10, .030), (.10, -.018), (-.008, -.012)], skala=[(1, a) for a in np.r_[.5, .8, np.ones(14), .8, .5]], tajam=.8))); add('karbon', dua(pelat([(-.66, .13), (-.70, .175), (-.94, .165), (-.955, .125)], .014, 0, .945, .003, 1)))
     # ---- diffuser + knalpot + sirip hiu ----
-    dfx = np.linspace(-.80, .80, 25); dif = np.stack([dfx, .150 + 0 * dfx, np.full(25, -2.02)], 1); add('karbon', sapu(np.stack([dfx, np.full(25, .245), -2.215 + .06 * np.abs(dfx / .8) ** 3], 1), kotak(.014, .010, .5), up=(0, 1, 0)), balok((1.52, .012, .36), (0, .196, -2.04), (.22, 0, 0), b=.003))
-    sir = lambda x, y1=.236, zb=-2.262: pelat([(-1.98, y1 - .03), (zb + .05, y1), (zb + .010, y1 - .012), (zb, y1 - .05), (zb + .012, .085), (zb + .045, .068), (-2.02, .085)], .010, 0, x, .003, 1); add('karbon', *[dua(sir(x)) for x in (.118, .335)], *[dua(sir(x, .236, -2.235 + (x - .5) * .16)) for x in (.525, .705)])
-    pp = putar([(.10, .0001), (.10, .046), (-.02, .049)], 32, 2); ck = putar([(.03, .0615), (-.026, .0600), (-.034, .0560), (-.031, .0510), (.02, .0490)], 40, 2); add('gelap', *[pindah(pp, (s * .300, .575, -2.225)) for s in (1, -1)]); add('krom', *[pindah(ck, (s * .300, .575, -2.225)) for s in (1, -1)]); add('gelap', *[pindah(putar([(.02, .080), (-.004, .080), (-.010, .073), (.05, .070)], 36, 2), (s * .300, .575, -2.232)) for s in (1, -1)])
+    dfx = np.linspace(-.80, .80, 25); dif = np.stack([dfx, .150 + 0 * dfx, np.full(25, -2.02)], 1); add('karbon', sapu(np.stack([dfx, np.full(25, .245), -2.215 + .06 * np.abs(dfx / .8) ** 3], 1), kotak(.014, .010, .5), up=(0, 1, 0)), balok((1.52, .012, .36), (0, .196, -2.04), (.22, 0, 0), b=.003), *[dua(pelat([(-1.80, .13), (-1.80, .20), (-2.08, .27), (-2.165, .262), (-2.175, .235), (-2.02, .125)], .014, 0, s_ * .800, .003, 1)) for s_ in (1, -1)])
+    sir = lambda x, y1=.236, zb=-2.244: pelat([(-1.98, y1 - .03), (zb + .05, y1), (zb + .010, y1 - .012), (zb, y1 - .05), (zb + .010, .118), (zb + .040, .098), (-1.99, .115)], .010, 0, x, .003, 1); add('karbon', *[dua(sir(x)) for x in (.118, .335)], *[dua(sir(x, .236, -2.222 + (x - .5) * .16)) for x in (.525, .705)])
+    pp = putar([(.10, .0001), (.10, .046), (-.02, .049)], 32, 2); ck = putar([(.03, .0615), (-.026, .0600), (-.034, .0560), (-.031, .0510), (.02, .0490)], 40, 2); add('gelap', *[pindah(pp, (s * .300, .575, -2.200)) for s in (1, -1)]); add('krom', *[pindah(ck, (s * .300, .575, -2.200)) for s in (1, -1)]); add('gelap', *[pindah(putar([(.02, .080), (-.004, .080), (-.010, .073), (.05, .070)], 36, 2), (s * .300, .575, -2.204)) for s in (1, -1)])
     add('piano', pindah(pelat([(.055, 0), (.020, .022), (-.045, .058), (-.062, .056), (-.062, 0)], .020, 0, 0, .006, 2), (0, 1.128, -.56), -.10))
     # ---- spion: rumah lancip mengilap, tangkai ----
     m = bola(1, (0, 0, 0), (.122, .062, .092), 2.4, 26); vv = m[0].copy(); a = vv[:, 0] / .122; vv[:, 1] *= 1 - .20 * a; vv[:, 1] += .012 * a; vv[:, 2] -= .030 * a ** 2; m = (vv, m[1], m[2]); at = lambda q, c=(.955, .872, .560): (q[0] + np.array(c), q[1], q[2]); add('piano', dua(at(m)))

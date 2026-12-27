@@ -12,7 +12,7 @@ Purwarupa dari `PLAN.md`: Shibuya dan Ginza dari data peta asli, arena teluk unt
 - Foto acuan mobil (`ref/`) tidak ikut di repo.
 - `blender/` model mobil: `bodi.py` permukaan, `potong.py` panel, `mobil/<id>*.py` bentuk tiap mobil (aturannya di `mobil/__init__.py`), `ekspor.py` penyederhanaan + AO. `blender/buat.sh <id>` membangun ulang `model/<id>.glb` (perlu `pip install bpy`, `npm install`).
 - `alat/suara.py <id>` membuat suara mesin tiap mobil (`model/suara-<id>.bin`), diperiksa `alat/uji_suara.py`.
-- `test/lihat.cjs`, `test/dekat.cjs`, `test/kota.cjs`, dan `test/foto_kota.cjs` memotret game untuk diperiksa.
+- `test/lihat.cjs`, `test/dekat.cjs`, `test/kota.cjs`, `test/foto_kota.cjs`, dan `test/mobil_foto.cjs` memotret game untuk diperiksa; `test/ganti.cjs` menguji ganti mobil/peta.
 
 ## Patokan handling
 Setelan Grip, aspal kering, semua dalam toleransi 10%: 0-100 km/j, 400 m, top speed, rem 70-0 mph, skidpad, downforce.

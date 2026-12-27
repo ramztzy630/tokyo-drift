@@ -30,7 +30,7 @@ export const SF90 = {
   id: 'sf90', hud: { aksen: '#ff4a34' }, nama: 'SF90 Stradale', merek: 'Ferrari', info: '1.000 PS · AWD hybrid · 1.570 kg',
   look: { cat: { color: [.025, .0255, .027], metalness: .35, roughness: .43, envMapIntensity: 1.05 } },
   cockpit: { setir: [.37, .728, .30, .36], mata: [.37, .990, -.30], putar: 4.0 },
-  suara: { garang: .45, turbo: .8, listrik: 1 }, knalpot: [[.30, .575, -2.27]],
+  suara: { garang: .45, turbo: .8, listrik: 1 }, knalpot: [[.30, .575, -2.25]],
   acuan: { t100: 2.5, t200: 6.7, top: 340, rem: [100, 29.5], df: [250, 390] },
   mass: 1670 + 75, wheelbase: 2.650, trackF: 1.679, trackR: 1.652, frontWeight: 0.45, cgH: 0.42,
   inertia: [2150, 2350, 520], half: [0.985, 0.59, 2.355],
@@ -44,8 +44,8 @@ export const SF90 = {
 };
 export const SENNA = {
   id: 'senna', hud: { aksen: '#7fe3bd' }, nama: 'Senna', merek: 'McLaren', info: '800 PS · RWD · 1.198 kg',
-  look: { cat: { color: [.20, .43, .315], metalness: .10, roughness: .24, envMapIntensity: .85 } },
-  cockpit: { setir: [.37, .74, .30, .36], mata: [.37, 1.0, -.32], putar: 4.0 },
+  look: { cat: { color: [.27, .47, .365], metalness: .10, roughness: .24, envMapIntensity: .95 } },
+  cockpit: { setir: [.37, .745, .270, .34], mata: [.37, 1.010, -.330], putar: 4.0 },
   suara: { garang: .85, turbo: 1, gir: .3 }, knalpot: [[0, .780, -2.03], [.0545, .690, -2.03]],
   acuan: { t100: 2.8, t200: 6.8, qm: 9.9, top: 335, rem: [200, 100], df: [250, 800] },
   mass: 1309 + 75, wheelbase: 2.670, trackF: 1.658, trackR: 1.604, frontWeight: 0.425, cgH: 0.41,
