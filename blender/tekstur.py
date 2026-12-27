@@ -37,15 +37,43 @@ def buat():
     # tulisan jok: u .15-.45, v 0-.2
     logo(d, 330 * S, 850 * S, 90 * S, 14 * S, (190, 194, 198, 255), lebar=1.12, jarak=1.2)
     A.resize((2048, 1024), Image.LANCZOS).save(D + '/stiker.png')
-    L = Image.new('RGB', (1024, 384), (8, 10, 14)); d = ImageDraw.Draw(L); d.text((60, 28), 'Nav', font=_font(26), fill=(235, 238, 242)); d.text((930, 28), '23:42', font=_font(26), fill=(235, 238, 242))
+    # atlas layar & label kabin 1024x1024 (digambar 2x lalu diperkecil)
+    q = 2; L = Image.new('RGB', (1024 * q, 1024 * q), (7, 8, 10)); d = ImageDraw.Draw(L); T = lambda x, y, t, s, c=(225, 229, 234), a='mm': d.text((x * q, y * q), t, font=_font(int(s * q)), fill=c, anchor=a); O = lambda x, y, r, c, w: d.ellipse([(x - r) * q, (y - r) * q, (x + r) * q, (y + r) * q], outline=c, width=int(w * q)); G_ = lambda P, c, w: d.line([(x * q, y * q) for x, y in P], fill=c, width=int(w * q), joint='curve'); R_ = lambda x0, y0, x1, y1, r, f=None, o=None, w=1: d.rounded_rectangle([x0 * q, y0 * q, x1 * q, y1 * q], r * q, fill=f, outline=o, width=int(w * q)); W = (225, 229, 234)
+    R_(0, 0, 1024, 384, 0, (6, 7, 9)); R_(100, 14, 1012, 370, 10, (13, 16, 21)); G_([(34, 40), (54, 22), (74, 40)], W, 4); R_(40, 40, 68, 60, 2, W); T(160, 44, 'Cari', 24, W, 'lm'); O(134, 42, 9, W, 3); G_([(140, 49), (148, 57)], W, 3); T(990, 44, '23:42', 25, W, 'rm'); G_([(100, 78), (1012, 78)], (34, 40, 48), 2)
     for i, t in enumerate(('Navigasi', 'Media', 'Telepon', 'Mobil', 'Iklim', 'Pesan', 'Perangkat', 'Drift', 'Kamera', 'Setelan')):
-        x, y = 110 + (i % 5) * 200, 140 + (i // 5) * 140; d.rounded_rectangle([x - 34, y - 44, x + 34, y + 18], 14, fill=(28, 34, 44)); d.ellipse([x - 13, y - 26, x + 13, y], outline=(225, 230, 236), width=4); d.text((x, y + 42), t, font=_font(20), fill=(205, 210, 216), anchor='mm')
-    L.save(D + '/layar.png')
+        x, y = 196 + (i % 5) * 180, 150 + (i // 5) * 146; R_(x - 42, y - 44, x + 42, y + 34, 9, (18, 22, 29), (38, 44, 54), 2); T(x, y + 58, t, 20)
+        if i == 0: d.polygon([(a * q, b * q) for a, b in ((x, y - 28), (x + 18, y + 16), (x, y + 6), (x - 18, y + 16))], outline=W, width=8)
+        elif i == 1: G_([(x - 10, y + 10), (x - 10, y - 22), (x + 14, y - 26), (x + 14, y + 6)], W, 4); O(x - 15, y + 10, 7, W, 5); O(x + 9, y + 6, 7, W, 5)
+        elif i == 2: G_([(x - 18, y - 20), (x - 12, y - 2), (x + 4, y + 12), (x + 18, y + 16)], W, 8)
+        elif i == 3: G_([(x - 26, y + 6), (x - 20, y - 6), (x - 8, y - 18), (x + 10, y - 18), (x + 22, y - 6), (x + 28, y + 6), (x - 26, y + 6)], W, 4); O(x - 14, y + 8, 6, W, 4); O(x + 15, y + 8, 6, W, 4)
+        elif i == 4: G_([(x, y - 26), (x, y + 6)], W, 5); O(x, y + 10, 8, W, 5)
+        elif i == 5: R_(x - 22, y - 22, x + 22, y + 8, 5, None, W, 4); G_([(x - 8, y + 8), (x - 14, y + 20)], W, 4)
+        elif i == 6: R_(x - 13, y - 28, x + 13, y + 20, 5, None, W, 4)
+        elif i == 7: G_([(x - 24, y + 16), (x - 14, y - 6), (x + 2, y - 16), (x + 22, y - 18)], (255, 196, 40), 5); G_([(x - 8, y + 18), (x, y + 4), (x + 12, y - 4), (x + 26, y - 6)], (255, 196, 40), 5)
+        elif i == 8: R_(x - 24, y - 16, x + 24, y + 16, 5, None, W, 4); O(x, y, 9, W, 4)
+        else: O(x, y - 4, 13, W, 6); [G_([(x + 14 * np.cos(k), y - 4 + 14 * np.sin(k)), (x + 23 * np.cos(k), y - 4 + 23 * np.sin(k))], W, 6) for k in np.arange(8) * .785]
+    cx, cy = 128, 512; d.ellipse([0, 384 * q, 256 * q, 640 * q], fill=(9, 10, 12)); O(cx, cy, 122, (90, 94, 98), 5)     # jam sprint
+    for k in range(60): a = k / 60 * 2 * np.pi; r = 96 if k % 5 == 0 else 105; G_([(cx + 113 * np.sin(a), cy - 113 * np.cos(a)), (cx + r * np.sin(a), cy - r * np.cos(a))], (245, 205, 20) if k % 5 == 0 else (190, 194, 198), 5 if k % 5 == 0 else 2)
+    [T(cx + 74 * np.sin(k * .5236), cy - 74 * np.cos(k * .5236), str(k * 5 or 60), 21) for k in range(0, 12, 3)]; T(cx, cy + 34, 'SPRINT', 13, (170, 174, 178)); a = 3.93; G_([(cx - 20 * np.sin(a), cy + 20 * np.cos(a)), (cx + 92 * np.sin(a), cy - 92 * np.cos(a))], (250, 212, 20), 6); O(cx, cy, 11, (30, 32, 34), 11)
+    for i, t in enumerate(('DRS', 'PASM', '', 'ESC')):       # kenop setir: label + busur kuning
+        x, y = 320 + i * 128, 448; O(x, y, 60, (34, 36, 38), 8); a = (150, 210) if i in (0, 1) else (-30, 30); d.arc([(x - 50) * q, (y - 50) * q, (x + 50) * q, (y + 50) * q], a[0] - 25, a[1] + 25, fill=(250, 212, 20), width=6 * q)
+        if t: T(x, y - (13 if t == 'ESC' else 0), t, 27 if len(t) < 4 else 23)
+        if t == 'ESC': G_([(x - 24, y + 3), (x + 24, y + 3)], W, 2); T(x, y + 19, 'TC', 25)
+        if not t: [R_(x - 24 + a * 12, y - 18 + b * 12, x - 12 + a * 12, y - 6 + b * 12, 0, W if (a + b) % 2 else (20, 20, 22)) for a in range(4) for b in range(3)]
+    G_([(812, 448), (852, 448)], W, 8); G_([(940, 448), (980, 448)], W, 8); G_([(960, 428), (960, 468)], W, 8)
+    for i in range(5):                                       # deretan sakelar
+        x, y = 304 + i * 96, 560; c = (255, 60, 40) if i == 2 else W; R_(x - 46, y - 46, x + 46, y + 46, 0, (42, 44, 47))
+        if i == 2: G_([(x, y - 26), (x + 27, y + 20), (x - 27, y + 20), (x, y - 26)], c, 6)
+        else: G_([(x - 24, y + 10), (x - 14, y - 10), (x + 14, y - 10), (x + 24, y + 10), (x - 24, y + 10)], c, 4); G_([(x - 8 + i * 4, y - 26), (x - 8 + i * 4, y - 14)], c, 4)
+    logo(d, 268 * q, 656 * q, 50 * q, 8.5 * q, (238, 196, 20), lebar=1.12, jarak=1.2); logo(d, 660 * q, 656 * q, 44 * q, 8 * q, (235, 238, 240), 'RS', lebar=1.05, jarak=1.2)
+    [T(832, 540 + i * 56, c, 40, (255, 255, 255) if c != 'D' else (90, 220, 130)) for i, c in enumerate('PRND')]; O(960, 576, 58, (60, 62, 65), 5); T(960, 536, 'AUTO', 17); G_([(960, 560), (960, 604)], W, 7)
+    for i in range(4): x = 32 + i * 64; R_(x - 28, 656, x + 28, 752, 5, (24, 26, 28), (50, 52, 55), 2); G_([(x - 12, 716), (x - 12, 694), (x + 12, 694), (x + 12, 716), (x - 12, 716)], W, 3); G_([(x, 680), (x, 706)], W, 3)
+    T(150, 830, 'AIRBAG', 40, (58, 60, 63)); L.resize((1024, 1024), Image.LANCZOS).save(D + '/layar.png')
     G = Image.new('RGB', (1024, 384), (5, 6, 8)); d = ImageDraw.Draw(G); d.ellipse([352, 12, 712, 372], outline=(120, 126, 132), width=16); d.text((532, 300), '0', font=_font(64), fill=(255, 255, 255), anchor='mm')
     for i in range(11): a = np.pi * (.75 + i * .15); d.text((532 + 128 * np.cos(a), 192 + 128 * np.sin(a)), str(i), font=_font(28), fill=(240, 240, 240), anchor='mm')
     for x in (180, 880): d.ellipse([x - 140, 52, x + 140, 332], outline=(40, 70, 130), width=5)
     G.save(D + '/gauge.png')
-UVP = {'karbon': .034}
+UVP = {'karbon': .034, 'alkantara': .10, 'kulit': .042}
 def uv(o, k, m):
     """uv pengirim dipakai kalau ada; karbon diproyeksikan menurut arah normal"""
     me = o.data; idx = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', idx); t = m[3] if len(m) > 3 else None

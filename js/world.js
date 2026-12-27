@@ -1,5 +1,5 @@
 // Arena uji malam hari di tepi teluk. Cahaya "dimasak" ke satu lightmap; pantulan aspal = salinan terbalik di bawah aspal tembus.
-import * as THREE from '../vendor/three.module.js';
+import * as THREE from '../vendor/three.module.js'; import { gedungArena } from './kota.js';
 const AREA = 320;
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const cvs = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
@@ -9,7 +9,7 @@ export const TRACK = [[-88, 52], [-30, 58], [40, 57], [86, 46], [92, 12], [66, -
 const LAMPS = [[-104, 66, 0], [-52, 70, 1], [0, 70, 0], [52, 70, 1], [104, 62, 0], [106, 0, 1], [104, -66, 0], [44, -72, 1], [-10, -70, 0], [-72, -72, 1], [-108, -26, 0], [22, 26, 0], [-74, 22, 1], [34, -10, 1], [-22, -30, 0]];
 const SIGNS = [['湾岸', '#ff4a3a', -60, 78, 9, 5], ['ドリフト', '#4fd6e6', 22, 80, 16, 5], ['駐車場', '#f7f3e4', 112, 34, 12, 5, 1], ['深夜営業', '#ff7ab0', -114, -52, 15, 4.6, 1], ['東京港', '#7fe08a', 62, -80, 12, 5], ['珈琲', '#ffb566', -34, -80, 8, 5]];
 
-export function buildWorld(scene, env) {
+export function buildWorld(scene, env, T) {
   const mirror = new THREE.Group(); mirror.scale.y = -1; scene.add(mirror);
   const both = o => { scene.add(o); const m = o.clone(); mirror.add(m); return o; };
   const colliders = { boxes: [], posts: [] };
@@ -56,15 +56,9 @@ export function buildWorld(scene, env) {
   const paint = new THREE.Mesh(lit(pg), new THREE.MeshBasicMaterial({ vertexColors: true, lightMap: lm, lightMapIntensity: 3.2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, transparent: true, opacity: .86, depthWrite: false })); paint.renderOrder = 2; scene.add(paint);
 
   // ---- gedung ----
-  const win = k => tex(cvs(128, 256, g => { g.fillStyle = ['#161c23', '#1b1f24', '#12181f'][k]; g.fillRect(0, 0, 128, 256); for (let y = 6; y < 250; y += k === 2 ? 10 : 14) for (let x = 5; x < 122; x += [12, 20, 9][k]) if (rnd() < [.42, .34, .5][k]) { g.fillStyle = ['#ffdca3', '#e9f1f7', '#ffc77a', '#b9d9ea'][rnd() * 4 | 0]; g.globalAlpha = .35 + rnd() * .65; g.fillRect(x, y, [7, 15, 6][k], k === 2 ? 5 : 7); g.globalAlpha = 1; } }), true);
   const m4 = new THREE.Matrix4(), c3 = new THREE.Color();
-  for (let k = 0; k < 3; k++) {
-    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), uv = geo.attributes.uv, nr = geo.attributes.normal; for (let i = 0; i < uv.count; i++) if (Math.abs(nr.getY(i)) > .5) uv.setXY(i, .001, .001); else uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * 2);
-    const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ map: win(k), fog: true }), 60);
-    for (let i = 0; i < 60; i++) { const a = rnd() * 6.283, r = 185 + rnd() * 270, h = 18 + Math.pow(rnd(), 2) * 120, w = 14 + rnd() * 22; m4.makeRotationY(Math.round(a * 3) * .5).scale(new THREE.Vector3(w, h, w * (.7 + rnd() * .6))).setPosition(Math.cos(a) * r * 1.15, 0, Math.sin(a) * r); im.setMatrixAt(i, m4); im.setColorAt(i, c3.setHSL(.09 + rnd() * .5, .12, .62 + rnd() * .3)); }
-    im.frustumCulled = false; scene.add(im);
-    const src = im.material.map.image, soft = tex(cvs(32, 64, g => { g.filter = 'blur(1.2px)'; g.drawImage(src, 0, 0, 32, 64); }), true), mi = im.clone(); mi.material = new THREE.MeshBasicMaterial({ map: soft }); mirror.add(mi); // pantulan sengaja buram
-  }
+  { const L = []; for (let i = 0; i < 170; i++) { const a = rnd() * 6.283, r = 178 + rnd() * 250, h = 20 + Math.pow(rnd(), 2) * 120; L.push({ x: Math.cos(a) * r * 1.15, z: Math.sin(a) * r, w: 6.4 + (rnd() * 6 | 0) * 1.6, d: 6.4 + (rnd() * 5 | 0) * 1.6, h, a: Math.round(a * 3) * .5 + .02, l: h > 70 ? [9, 2, 0][rnd() * 3 | 0] : [0, 1, 3, 5, 10, 11, 2, 4][rnd() * 8 | 0], s: 1 + rnd() * 250 | 0 }); }
+    const [g, m] = gedungArena(L, T); g.frustumCulled = m.frustumCulled = false; scene.add(g); mirror.add(m); }
   // menara merah-putih bergaya Tokyo dan jembatan gantung
   { const p = [], c = [], seg = (a, b, w, k) => { const g = new THREE.BoxGeometry(w, a.distanceTo(b), w).toNonIndexed(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); g.applyQuaternion(q).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); p.push(...g.attributes.position.array); for (let i = 0; i < g.attributes.position.count; i++) c.push(...k); };
     const V = (x, y, z) => new THREE.Vector3(x, y, z), tx = -250, tz = 250, red = [1, .34, .12], wh = [1, .86, .66], hw = y => 24 * Math.pow(1 - y / 175, 1.9) + 1;

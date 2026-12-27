@@ -1,0 +1,62 @@
+"""Atlas papan nama & layar iklan (semua nama fiktif). 2048x2048, plus daftar kotak uv di papan.json."""
+import sys, json, colorsys, numpy as np; from PIL import Image, ImageDraw, ImageFont, ImageFilter
+F, OUT = sys.argv[1], sys.argv[2]; R = np.random.default_rng(23); S = 2048; A = Image.new('RGB', (S, S), (6, 7, 9)); D = {}
+fn = lambda n, s: ImageFont.truetype(f'{F}/{n}', int(s)); DG, RR, RG, YJ, PT, MP, MR, SH, OV, MO, PA = 'DelaGothicOne-Regular.ttf', 'RocknRollOne-Regular.ttf', 'ReggaeOne-Regular.ttf', 'YujiSyuku-Regular.ttf', 'PottaOne-Regular.ttf', 'MPLUS1p-ExtraBold.ttf', 'MPLUSRounded1c-ExtraBold.ttf', 'ShipporiMincho-ExtraBold.ttf', 'Overpass%5Bwght%5D.ttf', 'Monoton-Regular.ttf', 'Pacifico-Regular.ttf'
+rgb = lambda h, s, v: tuple(int(255 * c) for c in colorsys.hsv_to_rgb(h % 1, s, v))
+def muat(t, f, w, h):
+    a, b = 6, 600; d = ImageDraw.Draw(Image.new('L', (4, 4)))
+    while b - a > 1: m = (a + b) // 2; q = d.textbbox((0, 0), t, font=fn(f, m)); a, b = (m, b) if q[2] - q[0] <= w and q[3] - q[1] <= h else (a, m)
+    return fn(f, a)
+def tulis(im, t, f, box, c, glow=0, tepi=None):
+    x0, y0, x1, y1 = box; ft = muat(t, f, x1 - x0, y1 - y0); d = ImageDraw.Draw(im); q = d.textbbox((0, 0), t, font=ft); p = ((x0 + x1 - q[2] - q[0]) / 2, (y0 + y1 - q[3] - q[1]) / 2)
+    if glow: g = Image.new('RGB', im.size); ImageDraw.Draw(g).text(p, t, font=ft, fill=c); g = g.filter(ImageFilter.GaussianBlur(glow)); im.paste(Image.fromarray(np.clip(np.asarray(im, 'i4') + np.asarray(g, 'i4') * 1.2, 0, 255).astype('u1')))
+    ImageDraw.Draw(im).text(p, t, font=ft, fill=c, **(dict(stroke_width=max(2, int(ft.size * .06)), stroke_fill=tepi) if tepi else {}))
+def tegak(im, t, f, box, c, glow=0, tepi=None): x0, y0, x1, y1 = box; h = (y1 - y0) / len(t); [tulis(im, '丨' if ch in 'ー' else ch, f, (x0, y0 + i * h + h * .05, x1, y0 + i * h + h * .95), c, glow, tepi) for i, ch in enumerate(t)]
+def alas(w, h, c, c2=None):
+    a = np.linspace(0, 1, h)[:, None, None]; im = np.array(c) * (1 - a) + np.array(c2 or c) * a; x = np.linspace(-1, 1, w)[None, :, None]; y = np.linspace(-1, 1, h)[:, None, None]; tb = .72 + .28 * np.cos(x * 1.25) * np.cos(y * 1.1); return Image.fromarray(np.clip(im * tb, 0, 255).astype('u1').repeat(1 if im.shape[1] == w else w, 1) if im.shape[1] != w and tb.shape[1] != w else np.clip(np.broadcast_to(im, (h, w, 3)) * tb, 0, 255).astype('u1'))
+def bingkai(im, c, w=3): ImageDraw.Draw(im).rectangle([w // 2, w // 2, im.width - 1 - w // 2, im.height - 1 - w // 2], outline=c, width=w)
+rak = []
+def pasang(n, im, g=1.):   # rak sederhana
+    global rak
+    w, h = im.size
+    for r in rak:
+        if r[1] == h and r[2] + w <= S: A.paste(im, (r[2], r[0])); D[n] = [r[2], r[0], w, h, g]; r[2] += w + 2; return
+    y = rak[-1][0] + rak[-1][1] + 2 if rak else 0; assert y + h <= S, (n, y, h); rak.append([y, h, w + 2]); A.paste(im, (0, y)); D[n] = [0, y, w, h, g]
+# --- papan tegak (sode kanban) 72x288 ---
+V = [('カラオケ', DG, 0), ('居酒屋', YJ, 1), ('ラーメン', RG, 2), ('焼肉', YJ, 3), ('麻雀', DG, 4), ('酒場 月', YJ, 1), ('漫画喫茶', MR, 5), ('ホテル', MP, 6), ('薬局', DG, 7), ('寿司', YJ, 0), ('整体', MR, 8), ('英会話', MP, 9), ('古着屋', PT, 3), ('ゲーム', RR, 10), ('珈琲', SH, 11), ('歯科', MR, 6), ('占い館', RG, 10), ('レコード', DG, 12), ('質屋', SH, 4), ('美容室', MP, 13), ('立ち飲み', PT, 2), ('スナック', RR, 10), ('不動産', MP, 9), ('眼鏡', MR, 12)]
+P = [((225, 24, 18), (255, 255, 255)), ((20, 14, 12), (255, 214, 120)), ((250, 200, 20), (190, 16, 10)), ((150, 14, 10), (255, 236, 190)), ((12, 90, 60), (255, 255, 255)), ((250, 240, 215), (30, 60, 130)), ((30, 60, 160), (255, 255, 255)), ((245, 245, 245), (10, 140, 70)), ((120, 200, 90), (255, 255, 255)), ((240, 240, 240), (200, 30, 60)), ((60, 14, 100), (255, 110, 220)), ((70, 40, 24), (250, 225, 180)), ((20, 22, 26), (90, 220, 255)), ((250, 180, 200), (90, 20, 50))]
+for i, (t, f, p) in enumerate(V): c, w = P[p]; im = alas(72, 288, c, tuple(int(q * .82) for q in c)); gelap = sum(c) < 150; tegak(im, t.replace(' ', ''), f, (9, 12, 63, 276), w, 7 if gelap else 0); bingkai(im, w if i % 3 else tuple(int(q * .5) for q in c), 3); pasang(f'v{i}', im, 1.5 if gelap else 1.)
+# --- papan mendatar 320x72 ---
+Hz = [('麺屋 疾風', YJ, 3), ('夜空書店', SH, 5), ('まるよし薬局', MR, 7), ('CAFE コトリ', PA if 0 else MR, 11), ('遊技場 ミライ', DG, 10), ('KAZE SPORTS', DG, 12), ('コンビニ ヨル', MP, 6), ('古着 二番街', PT, 2), ('焼鳥 とり丸', YJ, 0), ('NEON DINER', DG, 10), ('楽器の音屋', RR, 9), ('立喰そば', YJ, 1), ('靴のハヤテ', MP, 12), ('ドーナツ月', MR, 13), ('渋坂ビル', MP, 5), ('回転すし 波', YJ, 6), ('電気のヒカリ', DG, 2), ('CLUB 深夜', RG, 10), ('花屋みどり', MR, 4), ('写真館 光', SH, 1), ('AURORA', OV, 12), ('珈琲 坂道', SH, 11), ('スタジオ響', RR, 0), ('クレープ', PT, 13)]
+for i, (t, f, p) in enumerate(Hz): c, w = P[p]; im = alas(320, 72, c, tuple(int(q * .85) for q in c)); gelap = sum(c) < 150; tulis(im, t, f, (16, 11, 304, 61), w, 8 if gelap else 0); bingkai(im, tuple(int(q * .6) for q in w), 2); pasang(f'h{i}', im, 1.5 if gelap else 1.)
+# --- reklame 384x216 ---
+def kota(d, w, h, y, c, r): x = 0
+def rek(i):
+    w, h = 384, 216; k = i % 12; r = np.random.default_rng(i)
+    if k == 0: im = alas(w, h, (250, 90, 40), (255, 190, 60)); d = ImageDraw.Draw(im); d.ellipse([210, 20, 400, 210], fill=(255, 236, 170)); d.polygon([(230, 216), (300, 90), (384, 216)], fill=(120, 30, 40)); tulis(im, '夏が、来る。', SH, (18, 40, 230, 110), (255, 255, 255)); tulis(im, 'ミライ飲料', MP, (20, 130, 150, 160), (120, 20, 20))
+    if k == 1: im = alas(w, h, (12, 14, 40), (70, 20, 110)); d = ImageDraw.Draw(im); [d.line([(192 + 300 * np.cos(a), 150 + 300 * np.sin(a)), (192, 150)], fill=rgb(.8 + .15 * np.sin(a * 3), .8, .7), width=2) for a in np.linspace(0, 6.28, 40)]; tulis(im, '音速', DG, (60, 24, 324, 150), (255, 110, 200), 8); tulis(im, 'LIVE 12.31', MP, (110, 160, 274, 196), (90, 240, 255), 6)
+    if k == 2: im = alas(w, h, (240, 240, 238), (200, 205, 210)); d = ImageDraw.Draw(im); d.rounded_rectangle([250, 24, 346, 196], 14, fill=(20, 22, 28)); d.rounded_rectangle([256, 32, 340, 188], 8, fill=(80, 190, 230)); d.ellipse([275, 70, 321, 116], fill=(255, 255, 255)); tulis(im, '手のひらに、未来。', MP, (20, 60, 236, 100), (30, 34, 40)); tulis(im, 'HIKARI 9', OV, (20, 120, 160, 150), (20, 130, 180))
+    if k == 3: im = alas(w, h, (200, 14, 24), (120, 4, 14)); d = ImageDraw.Draw(im); d.ellipse([215, 60, 375, 190], fill=(245, 240, 230)); d.ellipse([228, 70, 362, 160], fill=(190, 90, 30)); [d.arc([240 + j * 12, 80, 300 + j * 12, 150], 0, 180, fill=(250, 220, 130), width=4) for j in range(5)]; d.ellipse([300, 85, 345, 125], fill=(255, 250, 235)); d.ellipse([312, 95, 333, 115], fill=(250, 160, 30)); tulis(im, '一杯入魂', YJ, (14, 30, 214, 110), (255, 240, 200)); tulis(im, '麺屋 疾風', YJ, (24, 130, 170, 170), (255, 210, 90))
+    if k == 4: im = alas(w, h, (20, 120, 170), (150, 220, 235)); d = ImageDraw.Draw(im); d.polygon([(90, 216), (210, 50), (330, 216)], fill=(60, 90, 140)); d.polygon([(172, 102), (210, 50), (248, 102), (228, 96), (210, 112), (192, 94)], fill=(255, 255, 255)); d.ellipse([300, 20, 350, 70], fill=(230, 40, 30)); tulis(im, '旅に出よう', RR, (16, 14, 200, 60), (255, 255, 255), 0, (20, 70, 120))
+    if k == 5: im = alas(w, h, (255, 205, 225), (250, 130, 180)); d = ImageDraw.Draw(im); [d.ellipse([a - 5, b - 5, a + 5, b + 5], fill=(255, 255, 255)) for a, b in r.random((40, 2)) * (w, h)]; d.ellipse([240, 30, 350, 170], fill=(255, 226, 205)); d.pieslice([226, 12, 364, 150], 180, 360, fill=(90, 40, 60)); d.rectangle([226, 80, 246, 190], fill=(90, 40, 60)); d.rectangle([344, 80, 364, 190], fill=(90, 40, 60)); [d.ellipse([q, 95, q + 14, 113], fill=(50, 30, 60)) for q in (268, 308)]; d.arc([282, 120, 308, 142], 10, 170, fill=(210, 60, 90), width=3); d.polygon([(250, 216), (262, 166), (330, 166), (344, 216)], fill=(255, 255, 255)); tulis(im, 'きらめけ', PT, (16, 40, 216, 100), (255, 255, 255), 0, (220, 40, 120)); tulis(im, 'ドーナツ月', MR, (30, 130, 190, 170), (190, 30, 100))
+    if k == 6: im = alas(w, h, (8, 8, 10), (30, 30, 36)); d = ImageDraw.Draw(im); d.polygon([(30, 150), (90, 118), (180, 92), (260, 98), (330, 128), (362, 150)], fill=(40, 44, 50)); d.line([(30, 150), (90, 118), (180, 92), (260, 98), (330, 128), (362, 150)], fill=(255, 60, 40), width=3); [d.ellipse([q, 128, q + 48, 176], fill=(12, 12, 14), outline=(120, 124, 130), width=4) for q in (70, 272)]; tulis(im, '夜を、曲がれ。', MP, (40, 24, 344, 74), (255, 255, 255)); tulis(im, 'HAYATE MOTORS', OV, (110, 184, 274, 206), (170, 176, 184))
+    if k == 7: im = alas(w, h, (255, 220, 0), (255, 170, 0)); tulis(im, '激安!', DG, (20, 16, 250, 120), (220, 10, 10), 0, (255, 255, 255)); tulis(im, '電気のヒカリ', DG, (20, 136, 364, 200), (20, 30, 120)); d = ImageDraw.Draw(im); d.polygon([(306 + (56 if j % 2 else 38) * np.cos(j * .314), 74 + (56 if j % 2 else 38) * np.sin(j * .314)) for j in range(20)], fill=(220, 10, 10)); tulis(im, '半額', DG, (274, 48, 338, 98), (255, 255, 0))
+    if k == 8: im = alas(w, h, (0, 60, 50), (0, 20, 26)); d = ImageDraw.Draw(im); [d.arc([192 - q, 108 - q, 192 + q, 108 + q], 0, 360, fill=rgb(.45 + q / 900, .8, .3 + q / 400), width=3) for q in range(20, 260, 16)]; tulis(im, '深呼吸', SH, (70, 50, 314, 140), (230, 255, 245), 10); tulis(im, '森の水', SH, (140, 154, 244, 188), (150, 230, 200))
+    if k == 9: im = alas(w, h, (245, 245, 245)); d = ImageDraw.Draw(im); [d.rectangle([j * 48, 0, j * 48 + 47, 215], fill=rgb(j / 8, .55, .95)) for j in range(8)]; d.rectangle([40, 60, 344, 156], fill=(255, 255, 255)); tulis(im, 'SHIBUSAKA FES', DG, (56, 72, 328, 144), (20, 20, 24))
+    if k == 10: im = alas(w, h, (60, 6, 40), (20, 2, 20)); tulis(im, 'CLUB 深夜', RG, (30, 40, 354, 130), (255, 90, 190), 14); tulis(im, 'OPEN 22:00', MO, (90, 146, 294, 190), (90, 220, 255), 8)
+    if k == 11: im = alas(w, h, (230, 226, 216), (190, 184, 170)); d = ImageDraw.Draw(im); d.ellipse([240, 50, 360, 130], fill=(255, 255, 255)); d.ellipse([254, 58, 346, 112], fill=(70, 38, 20)); d.arc([340, 66, 384, 116], 270, 90, fill=(255, 255, 255), width=9); d.ellipse([214, 128, 386, 170], fill=(250, 250, 248)); tulis(im, '一息、入れる。', SH, (18, 60, 224, 104), (60, 40, 28)); tulis(im, '珈琲 坂道', SH, (24, 124, 140, 152), (120, 70, 40))
+    return im
+for i in range(12): pasang(f'r{i}', rek(i))
+# --- rambu jalan & lain-lain ---
+def biru(n, L, w=320, h=144):
+    im = Image.new('RGB', (w, h), (10, 50, 130)); d = ImageDraw.Draw(im); d.rounded_rectangle([4, 4, w - 5, h - 5], 8, outline=(255, 255, 255), width=3)
+    for (t, e), (x, y), a in L:
+        tulis(im, t, MP, (x, y, x + 120, y + 26), (255, 255, 255)); tulis(im, e, OV, (x, y + 28, x + 120, y + 42), (255, 255, 255)); q = {'k': (-1, 0), 'n': (1, 0), 'a': (0, -1)}[a]; X, Y = x + (-22 if a == 'k' else 136 if a == 'n' else 60), y + (18 if a != 'a' else -16); d.polygon([(X + q[0] * 12, Y + q[1] * 12), (X - q[1] * 9 - q[0] * 6, Y - q[0] * 9 - q[1] * 6), (X + q[1] * 9 - q[0] * 6, Y + q[0] * 9 - q[1] * 6)], fill=(255, 255, 255))
+    pasang(n, im, .55)
+biru('j0', [(('道玄坂', 'Dogenzaka'), (40, 80), 'k'), (('渋谷駅', 'Shibuya Sta.'), (164, 80), 'n'), (('原宿', 'Harajuku'), (100, 30), 'a')]); biru('j1', [(('六本木', 'Roppongi'), (164, 80), 'n'), (('用賀', 'Yoga'), (40, 80), 'k'), (('青山', 'Aoyama'), (100, 30), 'a')])
+im = Image.new('RGB', (144, 144), (240, 240, 240)); d = ImageDraw.Draw(im); [d.polygon([(20 + q, 20), (62 + q, 72), (20 + q, 124), (48 + q, 124), (90 + q, 72), (48 + q, 20)], fill=(210, 20, 16)) for q in (0, 40)]; pasang('panah', im, .8)
+for n, c in (('stop', (200, 16, 20)),): im = Image.new('RGB', (144, 144), (0, 0, 0)); d = ImageDraw.Draw(im); d.polygon([(4, 10), (140, 10), (72, 138)], fill=(255, 255, 255)); d.polygon([(12, 15), (132, 15), (72, 127)], fill=c); tulis(im, '止まれ', MP, (34, 28, 110, 58), (255, 255, 255)); pasang(n, im, .5)
+im = alas(144, 144, (20, 110, 60)); tulis(im, '渋坂駅', MP, (10, 20, 134, 70), (255, 255, 255)); tulis(im, 'Shibusaka Sta.', OV, (10, 90, 134, 110), (255, 255, 255)); pasang('stasiun', im, 1.)
+im = alas(144, 144, (180, 6, 20)); tulis(im, '坂', DG, (20, 14, 124, 104), (255, 255, 255)); tulis(im, 'SAKA-X', DG, (16, 112, 128, 134), (255, 255, 255)); pasang('menara', im, 1.6)
+im = Image.new('RGB', (16, 144), (255, 255, 255)); pasang('putih', im); im = Image.new('RGB', (16, 144), (255, 60, 30)); pasang('merah', im, 2.); im = Image.new('RGB', (16, 144), (70, 200, 255)); pasang('biru', im, 2.); im = Image.new('RGB', (16, 144), (255, 180, 90)); pasang('hangat', im, 2.); im = Image.new('RGB', (16, 144), (70, 255, 130)); pasang('hijau', im, 2.)
+A.save(OUT + '/papan.png'); json.dump(D, open(OUT + '/papan.json', 'w')); print(len(D), 'papan, terpakai sampai baris', rak[-1][0] + rak[-1][1])

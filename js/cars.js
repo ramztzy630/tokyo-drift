@@ -22,6 +22,12 @@ export const GT3RS = {
 };
 
 // Dua setelan. Drift = sudut setir lebih besar, ban belakang lebih licin, diff hampir terkunci.
+// Tingkat cengkeraman pilihan pemain: pengali ban depan/belakang, dan cengkeraman aspal basah.
+export const GRIPS = {
+  licin:   { f: 1, r: 1, wet: 0.80 },          // simulasi apa adanya
+  sedang:  { f: 1.06, r: 1.15, wet: 0.90 },
+  lengket: { f: 1.12, r: 1.28, wet: 0.97 },
+};
 export const SETUPS = {
   grip:  { lock: 38 * deg, muF: 1, muR: 1, slipX: 0.105, slipY: 0.125, preload: 90, lockPct: 0.38, final: 1 },
   drift: { lock: 56 * deg, muF: 0.93, muR: 0.76, slipX: 0.15, slipY: 0.17, preload: 1400, lockPct: 0.8, final: 1.08 },

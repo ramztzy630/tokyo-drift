@@ -6,7 +6,7 @@ const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v *
 
 export const flatGround = { sample(x, z, out) { out.h = 0; out.nx = 0; out.ny = 1; out.nz = 0; out.mu = 1; } };
 
-export const defaultAssist = () => ({ abs: true, tc: true, esc: true, counter: 0.9, auto: true, speedSteer: true });
+export const defaultAssist = () => ({ abs: true, tc: true, esc: true, counter: 0.9, auto: true, speedSteer: true, spin: 0 });   // spin: penahan putar 0..1
 
 export class Car {
   constructor(spec, setup, ground = flatGround) {
@@ -20,7 +20,7 @@ export class Car {
     this.reset(0, 0, 0);
   }
 
-  configure(spec, setup) {
+  configure(spec, setup, grip = { f: 1, r: 1 }) {
     this.s = spec; this.setup = setup;
     const b = spec.wheelbase * spec.frontWeight, a = spec.wheelbase - b; // a: CG ke as depan
     this.a = a; this.b = b;
@@ -36,7 +36,7 @@ export class Car {
         c: front ? S.cF : S.cR, arb: front ? S.arbF : S.arbR,
         x: (left ? 1 : -1) * (front ? spec.trackF : spec.trackR) / 2, z: front ? a : -b,
         mount: r - spec.cgH + 0.3, rest: 0.3 + Fz0 / k, // panjang pegas bebas
-        mu: (front ? spec.tyre.muF : spec.tyre.muR) * (front ? setup.muF : setup.muR),
+        mu: (front ? spec.tyre.muF : spec.tyre.muR) * (front ? setup.muF * grip.f : setup.muR * grip.r),
         om: 0, zx: 0, zy: 0, comp: Fz0 / k, len: 0.3, Fz: Fz0, Fx: 0, Fy: 0, kappa: 0, alpha: 0, slip: 0, slipV: 0,
         spin: 0, steer: 0, abs: 1, ground: true, cx: 0, cy: 0, cz: 0, mug: 1,
       };
@@ -163,8 +163,15 @@ export class Car {
       if (over > 0) { const f = clamp(over * 9, 0, 1); this.escCut = 1 - 0.9 * f; if (this.beta > 0) escBrakeL = f * 2400; else escBrakeR = f * 2400; }
     }
 
+    // ---------- penahan putar: drift tetap bisa lebar, tapi tidak sampai berbalik ----------
+    let spinT = 0;
+    if (A.spin > 0 && vz > 2.5) {
+      const s = Math.sign(this.beta), open = -yawR * s, near = smooth(0.55, 1.15, Math.abs(this.beta) + Math.max(0, open) * 0.20);
+      if (near > 0) { spinT = s * A.spin * near * (1800 + 9500 * Math.max(0, open) + 12000 * Math.max(0, Math.abs(this.beta) - 0.8)); this.escCut = 1 - 0.55 * A.spin * smooth(0.7, 1.15, Math.abs(this.beta)); }
+    }
+
     // ---------- gaya ----------
-    let Fx = 0, Fy = -S.mass * G, Fz = 0, Tx = 0, Ty = 0, Tz = 0;
+    let Fx = 0, Fy = -S.mass * G, Fz = 0, Tx = R[3] * spinT, Ty = R[4] * spinT, Tz = R[5] * spinT;
     const q = 0.6 * this.speed * this.speed;
     if (this.speed > 0.1) { const d = q * S.aero.cda / this.speed; Fx -= d * V[0]; Fy -= d * V[1]; Fz -= d * V[2]; }
     const qz = 0.6 * vz * vz, df = qz * S.aero.clF, dr = qz * S.aero.clR;
@@ -257,7 +264,13 @@ export class Car {
 
   // Tabrakan datar: tepi mobil lawan kotak {x,z,hx,hz,c,s} dan tiang {x,z,r}
   collide() {
-    const H = this.s.half, R = this.R, P = this.pos;
+    const H = this.s.half, R = this.R, P = this.pos, sdf = this.colliders.sdf;
+    // kota: peta jarak bertanda (positif = boleh dilewati); cukup diperiksa kalau dekat tembok
+    if (sdf && sdf(P[0], P[2]) < 3.2) for (let k = 0; k < 24; k++) {
+      // 9 titik per sisi + 3 di tiap bumper (jarak sekitar 0,5 m), supaya pilar sempit tidak lolos di antaranya
+      const lx = k < 18 ? (k % 2 ? 1 : -1) * H[0] : ((k - 18) % 3 - 1) * H[0] * .5, lz = k < 18 ? H[2] * ((k >> 1) / 4 - 1) : k < 21 ? H[2] : -H[2], x = P[0] + R[0] * lx + R[6] * lz, z = P[2] + R[2] * lx + R[8] * lz, d = sdf(x, z);
+      if (d < 0) this.bounce(x, z, sdf(x + 0.4, z) - sdf(x - 0.4, z), sdf(x, z + 0.4) - sdf(x, z - 0.4), Math.min(-d, 0.5));
+    }
     for (const b of this.colliders.boxes) {
       const reach = Math.hypot(b.hx, b.hz) + 2.6, ddx = P[0] - b.x, ddz = P[2] - b.z;
       if (ddx * ddx + ddz * ddz > reach * reach) continue;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8"><title>Tokyo drift</title>
-<meta name="claude:search" content="Purwarupa game balap dan drift 3D di Tokyo malam hari. Pemain menyetir mobil sport dengan fisika simulasi di arena tepi teluk, lewat sentuhan, keyboard, atau gamepad, dengan kamera cockpit dan kamera kejar. Ada juga tes FPS untuk mengukur kemampuan HP. Tampilan bergaya rambu tol Jepang: panel hijau dengan huruf putih.">
+<meta name="claude:search" content="Purwarupa game balap dan drift 3D di Tokyo malam hari. Pemain menyetir mobil sport dengan fisika simulasi di Shibuya yang dipadatkan dari peta asli atau di arena tepi teluk, lewat sentuhan, keyboard, atau gamepad, dengan kamera cockpit dan kamera kejar. Ada juga tes FPS untuk mengukur kemampuan HP. Tampilan bergaya rambu tol Jepang: panel hijau dengan huruf putih.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@800&family=Overpass:wght@400;600;700;800&display=swap">
 <style>
@@ -12,7 +12,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#141b22;color:var(--in
 canvas{display:block;width:100%;height:100%}button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:8px 16px;font-weight:700;background:var(--sign2)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#load{position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;background:#141b22;z-index:3}#load[hidden]{display:none}
 .hud,.panel{display:none}[data-s=main] .hud{display:block}[data-s=menu] #menu,[data-s=result] #result{display:block}#stage[data-s=bench] #benching{display:block}
 .panel{position:absolute;left:16px;top:16px;bottom:16px;width:min(460px,calc(100% - 32px));overflow-y:auto;touch-action:pan-x pan-y;background:var(--sign);border:3px solid var(--ink);border-radius:16px;box-shadow:0 0 0 5px var(--sign);padding:18px 20px}
 h1{margin:0;font-size:34px;line-height:1.05;font-weight:800}p{margin:6px 0 14px;color:var(--soft)}
@@ -23,6 +23,7 @@ fieldset{border:0;border-top:2px solid #ffffff38;margin:14px 0 0;padding:10px 0 
 .sl{display:grid;grid-template-columns:104px 1fr 48px;gap:8px;align-items:center;min-height:44px}input[type=range]{width:100%;height:32px;accent-color:#fff;touch-action:none}.sl output{text-align:right;font-variant-numeric:tabular-nums}
 .help{font-size:14px;margin:12px 0 0}
 #speed{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 6px #000a}
+#stage.dalam #speed{display:none}
 #kph{font-size:56px;font-weight:800;line-height:.9;font-variant-numeric:tabular-nums}#speed small{font-size:14px;color:var(--blue)}#gear{display:inline-block;min-width:34px;margin-left:8px;padding:3px 8px 0;border-radius:6px;background:var(--ink);color:#14202a;font-size:24px;font-weight:800;vertical-align:14px}
 #tach{width:190px;height:7px;margin:5px auto 0;background:#0007;border-radius:4px;overflow:hidden}#rpm{height:100%;background:var(--ink);transform-origin:0 0}#rpm.hot{background:var(--red)}
 #drift{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 8px #000c;font-variant-numeric:tabular-nums}#ang{font-size:42px;font-weight:800;line-height:1}#pts{font-size:20px;font-weight:700;white-space:pre}
@@ -38,24 +39,27 @@ fieldset{border:0;border-top:2px solid #ffffff38;margin:14px 0 0;padding:10px 0 
 textarea{width:100%;height:104px;background:#00392a;border:0;border-radius:8px;padding:10px;font-size:13px;user-select:text;-webkit-user-select:text}
 @media(prefers-reduced-motion:reduce){#note{transition:none}}
 </style></head><body>
-<div id="stage" data-s="wait"><canvas id="gl"></canvas><div id="load" role="status">Menyiapkan arena...</div>
+<div id="stage" data-s="wait"><canvas id="gl"></canvas><div id="load" role="status">Menyiapkan...</div>
 <section class="hud"><div id="fps"></div><div id="drift"><div id="ang"></div><div id="pts"></div></div>
 <div id="speed"><span id="kph">0</span> <small>km/jam</small><span id="gear">1</span><div id="tach"><div id="rpm"></div></div></div>
 <div class="tc"><div id="pad" aria-label="Setir, geser kiri kanan"><div id="rail"><div id="knob"></div></div></div><button class="ped" id="gas"><i></i><span>Gas</span></button><button class="ped" id="rem"><i></i><span>Rem</span></button><button id="hand">Rem tangan</button><button id="kick">Kopling</button></div>
 <div class="shift"><button id="up">Gigi +</button><button id="dn">Gigi −</button></div>
 <div class="tools"><button id="bcam">Kamera</button><button id="breset">Ulang</button><button id="bfull">Layar penuh</button><button id="bmenu">Setelan</button></div></section>
 <div id="note" role="status"></div>
-<main class="panel" id="menu"><h1>Tokyo drift</h1><p>Uji handling di arena teluk. Rekor drift: <b id="best">0</b></p>
-<button class="big" id="go">Masuk arena</button><button class="sec" id="bench">Tes FPS HP ini (30 detik)</button>
-<fieldset><div class="ch"><span>Setelan</span><div class="seg"><button data-o="setup:drift">Drift</button><button data-o="setup:grip">Grip</button></div></div>
+<main class="panel" id="menu"><h1>Tokyo drift</h1><p>Shibuya malam hari. Rekor drift: <b id="best">0</b></p>
+<button class="big" id="go">Mulai menyetir</button><button class="sec" id="bench">Tes FPS HP ini (30 detik)</button>
+<fieldset><div class="ch"><span>Peta</span><div class="seg"><button data-o="peta:shibuya">Shibuya</button><button data-o="peta:arena">Arena teluk</button></div></div>
+<div class="ch"><span>Kelicinan</span><div class="seg"><button data-o="grip:licin">Licin</button><button data-o="grip:sedang">Sedang</button><button data-o="grip:lengket">Lengket</button></div></div>
+<div class="ch"><span>Setelan</span><div class="seg"><button data-o="setup:drift">Drift</button><button data-o="setup:grip">Grip</button></div></div>
 <div class="ch"><span>Aspal</span><div class="seg"><button data-o="wet:true">Basah</button><button data-o="wet:false">Kering</button></div></div>
 <div class="ch"><span>Gigi</span><div class="seg"><button data-o="auto:true">Otomatis</button><button data-o="auto:false">Manual</button></div></div>
+<div class="ch"><span>Detail kota</span><div class="seg"><button data-o="detail:tinggi">Tinggi</button><button data-o="detail:hemat">Hemat</button></div></div>
 <div class="ch"><span>Resolusi</span><div class="seg"><button data-o="res:auto">Auto</button><button data-o="res:50">50%</button><button data-o="res:75">75%</button><button data-o="res:100">100%</button></div></div></fieldset>
-<fieldset><div class="tg"><label><input type="checkbox" id="abs">ABS</label><label><input type="checkbox" id="tc">Traksi</label><label><input type="checkbox" id="esc">Stabilitas</label><label><input type="checkbox" id="sound">Suara</label></div>
+<fieldset><div class="tg"><label><input type="checkbox" id="abs">ABS</label><label><input type="checkbox" id="tc">Traksi</label><label><input type="checkbox" id="esc">Stabilitas</label><label><input type="checkbox" id="spin">Anti melintir</label><label><input type="checkbox" id="spion">Spion hidup</label><label><input type="checkbox" id="sound">Suara</label></div>
 <label class="sl"><span>Countersteer</span><input type="range" id="counter" min="0" max="100" step="5"><output id="counterv"></output></label><label class="sl"><span>Peka setir</span><input type="range" id="sens" min="60" max="160" step="5"><output id="sensv"></output></label></fieldset>
-<p class="help">Cara drift: laju 50 km/jam, belokkan setir, tekan Rem tangan sebentar, lalu tahan gas. Keyboard: panah atau WASD, Spasi rem tangan, Shift kopling, C kamera, Q/E gigi, R ulang.</p></main>
+<p class="help">Masih gampang melintir? Pilih Lengket dan biarkan Anti melintir menyala. Cara drift: laju 50 km/jam, belokkan setir, tekan Rem tangan sebentar, lalu tahan gas. Keyboard: panah atau WASD, Spasi rem tangan, Shift kopling, C kamera, Q/E gigi, R ulang.</p><p class="help">Data peta © OpenStreetMap contributors, Overture Maps Foundation. Semua merek di kota ini fiktif.</p></main>
 <div id="benching"><div id="bprog"></div><div id="bbox"><div id="bbar"></div></div></div>
-<section class="panel" id="result"><h1>Hasil tes FPS</h1><p>Salin lalu kirim ke chat, supaya detail map disesuaikan dengan HP ini.</p><div id="rows"></div><textarea id="rtext" readonly aria-label="Hasil tes"></textarea><button class="big" id="copy">Salin hasil</button><button class="sec" id="again">Tes lagi</button><button class="sec" id="back">Kembali</button></section>
+<section class="panel" id="result"><h1>Hasil tes FPS</h1><p>Salin lalu kirim ke chat, supaya detail kota disesuaikan dengan HP ini.</p><div id="rows"></div><textarea id="rtext" readonly aria-label="Hasil tes"></textarea><button class="big" id="copy">Salin hasil</button><button class="sec" id="again">Tes lagi</button><button class="sec" id="back">Kembali</button></section>
 </div>
 <script>if(matchMedia('(pointer:coarse)').matches)document.getElementById('stage').classList.add('touch');addEventListener('error',e=>{const l=document.getElementById('load');if(l)l.textContent='Gagal memuat: '+e.message})</script>
 <script type="module" src="./js/main.js"></script></body></html>
