@@ -3,6 +3,10 @@ import numpy as np, bodi
 from potong import *; from bagian import *
 from collections import defaultdict
 FC, RC, FR, RR = (1.2285, .350), (-1.2285, .367), .372, .397
+def kaca_spion(a=.098, b=.052, z=-.0835, n=40):
+    """Kaca spion rata (superelips), menghadap belakang."""
+    t = np.arange(n) / n * 2 * np.pi; c, s = np.cos(t), np.sin(t); x, y = a * np.sign(c) * np.abs(c) ** .77, b * np.sign(s) * np.abs(s) ** .77; y = y * (1 - .22 * x / .118) + .004
+    v = np.vstack([[0, .004, z], np.stack([x, y, np.full(n, z)], 1)]); q = np.arange(n); return v, np.stack([np.zeros(n, int), (q + 1) % n + 1, q + 1], 1), np.tile([0, 0, -1.], (n + 1, 1))
 def rakit_mobil(h=.013):
     B = defaultdict(list); add = lambda k, *m: B[k].extend(m)
     v, f, n = bodi.mesh(h); keep = v[f].mean(1)[:, 0] > -h * .6; f = f[keep]; K = Kulit(v, f, n)
@@ -62,7 +66,7 @@ def rakit_mobil(h=.013):
     # ---- splitter, rok samping, diffuser ----
     xs = np.r_[np.linspace(-.90, -.05, 20), np.linspace(.05, .90, 20)]; xa = np.linspace(0, .80, 18); muka_, _ = ke_permukaan(np.stack([xa, np.full(18, .20)], 1), 2, 2.4, 1.2); kn = np.stack([xa, .166 + .01 * xa ** 2, muka_[:, 2] + .012], 1); kn = np.vstack([kn, [(.838, .172, kn[-1, 2] - .060), (.862, .172, kn[-1, 2] - .13), (.870, .172, 1.62)]]); path = lengkung(np.vstack([(kn * [-1, 1, 1])[:0:-1], kn]), 46); add('karbon', sapu(path, [(.0, .008), (.014, .016), (.20, .024), (.20, -.016), (.010, -.020), (.0, -.010)], tajam=.8))
     add('karbon', dua(sapu(lengkung([(.905, .150, .80), (.900, .148, .4), (.898, .148, 0), (.900, .148, -.45), (.925, .150, -.83)], 14), [(.028, .000), (.022, .008), (-.05, .034), (-.05, -.028), (.022, -.016)], skala=[(1, q) for q in np.r_[.45, .8, np.ones(10), .8, .45]], tajam=.8)))
-    fin = lambda x, y0, y1: pelat([(-1.95, y1), (-2.205, y1 - .02), (-2.225, y1 - .07), (-2.19, y0), (-2.08, y0), (-1.95, y0 + .02)], .009, 0, x, .003, 1)
+    fin = lambda x, y0, y1: pelat([(-1.95, y1), (-2.200, y1), (-2.214, y1 - .02), (-2.206, y0 + .025), (-2.185, y0 + .004), (-2.15, y0), (-1.95, y0)], .009, 0, x, .003, 1)
     add('karbon', *[dua(fin(x, .150, .330)) for x in (.165, .33, .47)], balok((1.26, .014, .045), (0, .366, -2.205), b=.005), balok((1.10, .012, .32), (0, .172, -2.03), (.22, 0, 0), b=.004)); add('hitam', balok((.27, .125, .10), (0, .243, -2.165), b=.03, s=3))
     pipa = putar([(0, .038), (.10, .036), (.10, .0001)], 28, 2); add('gelap', *[pindah(pipa, (x, .240, -2.222)) for x in (.060, -.060)]); ring = putar([(.05, .046), (-.010, .049), (-.016, .046), (-.014, .040), (.04, .037)], 30, 2); add('krom', *[pindah(ring, (x, .240, -2.222)) for x in (.060, -.060)])
     # ---- sayap swan-neck ----
@@ -74,7 +78,7 @@ def rakit_mobil(h=.013):
     neck = lengkung([(.365, .965, -1.66), (.365, 1.05, -1.70), (.365, 1.17, -1.755), (.365, 1.265, -1.815), (.365, 1.318, -1.90), (.365, 1.326, -2.0), (.365, 1.312, -2.07)], 20); add('karbon', dua(sapu(neck, kotak(.012, .027, .5), up=(1, 0, 0) if False else (0, .5, -1), skala=np.linspace(1.15, .8, 20)))); add('gelap', dua(balok((.040, .05, .05), (.365, 1.295, -2.06), b=.008)), dua(balok((.018, .17, .03), (.365, 1.215, -1.815), (.18, 0, 0), b=.006)))
     # ---- spion ----
     m = bola(1, (0, 0, 0), (.118, .070, .082), 2.5, 24); vv = m[0].copy(); vv[:, 1] *= 1 - .22 * (vv[:, 0] / .118); vv[:, 2] -= .02 * (vv[:, 0] / .118) ** 2; m = (vv, m[1], m[2]); cut = np.array([vv[t].mean(0)[1] > -.018 for t in m[1]]); at = lambda q, c=(.905, .950, .335): (q[0] + np.array(c), q[1], q[2])
-    add('karbon', dua(at((m[0], m[1][cut], m[2])))); add('hitam', dua(at((m[0] * [.97, 1, .97], m[1], m[2])))); add('krom', dua(at(pindah(bola(1, (0, 0, 0), (.100, .054, .006), 2.6, 18), (.0, .004, -.083)))))
+    add('karbon', dua(at((m[0], m[1][cut], m[2])))); add('hitam', dua(at((m[0] * [.97, 1, .97], m[1], m[2])))); add('krom', dua(at(kaca_spion())))
     add('hitam', dua(sapu(lengkung([(.90, .905, .345), (.855, .868, .36), (.80, .850, .385)], 6), kotak(.030, .017, .5))))
     # ---- gagang pintu, slat, wiper, sirip atap ----
     hp, hn = ke_permukaan(lengkung([(-.51, .728), (-.45, .737), (-.38, .739), (-.31, .733), (-.262, .712)], 12), 0, 1.05, .5); add('cat', dua(sapu(hp + hn * .014, kotak(.017, .009, .6), up=hn, skala=np.sin(np.linspace(.35, np.pi - .35, 12)) ** .4))); add('gelap', dua(pita(halus([(-.50, .722), (-.30, .716), (-.33, .702), (-.45, .702)], 1), 0, 1.05, .5, lebar=.010, tutup=True)))
