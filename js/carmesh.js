@@ -1,13 +1,13 @@
 // Memuat mobil hasil Blender (blender/ekspor.py) dan memasangnya ke fisika.
 import * as THREE from '../vendor/three.module.js';
-import { GLTFLoader } from '../vendor/GLTFLoader.js'; import { JAM } from './jam/index.js'; import { draco } from './aset.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js'; import { JAM } from './jam/index.js'; import { draco } from './aset.js'; import { siapRingan, buatRingan } from './ringan.js';
 
 export async function loadCar(env, spec, onProgress) {
   const r = await fetch(new URL(`../model/${spec.id}.glb`, import.meta.url)); if (!r.ok) throw new Error('model ' + spec.nama + ' tidak ditemukan');
   const total = +r.headers.get('content-length') || 4e6, parts = []; let got = 0; const rd = r.body.getReader();
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); }
   const buf = await new Blob(parts).arrayBuffer(), gltf = await new Promise((ok, no) => new GLTFLoader().setDRACOLoader(draco).register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img' }; }).parse(buf, '', ok, no));
-  return assemble(gltf.scene, env, spec);
+  const bisa = await siapRingan(); return assemble(gltf.scene, env, spec, bisa);
 }
 
 // tekstur halus kabin dibuat di tempat: bulu alcantara dan butir kulit (skala abu-abu, dipakai juga sebagai bump)
@@ -17,7 +17,7 @@ function serat(jenis) {
   else { g.fillStyle = '#8c8c8c'; g.fillRect(0, 0, N, N); for (let i = 0; i < 2600; i++) { const x = rnd() * N, y = rnd() * N, r = 2 + rnd() * 3.2; wrap((ox, oy) => { if (x + ox < -8 || x + ox > N + 8 || y + oy < -8 || y + oy > N + 8) return; g.fillStyle = 'rgba(236,236,236,.55)'; g.strokeStyle = 'rgba(60,60,60,.6)'; g.lineWidth = .9; g.beginPath(); g.ellipse(x + ox, y + oy, r, r * .75, x, 0, 7); g.fill(); g.stroke(); }); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-function assemble(src, env, spec) {
+function assemble(src, env, spec, bisa) {
   const std = (o) => new THREE.MeshStandardMaterial({ vertexColors: true, envMap: env, ...o }), tex = {};
   src.traverse(o => { if (o.isMesh && o.material.map) { o.material.map.anisotropy = 4; tex[o.name.split('__')[1]] = o.material.map; } });
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288; const gtex = new THREE.CanvasTexture(cv); gtex.flipY = false; gtex.colorSpace = THREE.SRGBColorSpace; gtex.generateMipmaps = false; gtex.minFilter = THREE.LinearFilter;
@@ -41,8 +41,9 @@ function assemble(src, env, spec) {
   };
   const LUAR = new Set(['alkantara', 'kulit']); const main = make('bodi', true), ref = make('bodi_jauh', false);
   const view = inside => { for (const o of main.shell.children) if (o.name === 'kaca' || o.name === 'mika') o.visible = !inside; for (const o of main.cabin.children) if (o.isMesh) o.visible = inside || LUAR.has(o.name); for (const o of main.spin.children) o.visible = inside || LUAR.has(o.name); }; view(false);
-  return { ...main, ref, view, setEnv: e => { env = e; for (const m of Object.values(M)) if (m?.envMap) m.envMap = e; }, redup: f => { if (Math.abs(f - (M.f ?? 1)) < .01) return; M.f = f; for (const m of Object.values(M)) if (m?.envMap) { m.userData.e ??= m.envMapIntensity; m.envMapIntensity = m.userData.e * f; } }, lampR: M.merah, spion: [M.spion, M.spionluar], cockpit: { spin: main.spin, g: cv.getContext('2d'), tex: gtex, putar: spec.cockpit.putar, jam: JAM[spec.id], eye: new THREE.Vector3(mata[0], mata[1] - cg, mata[2] + off) },
-    buang() { const T = new Set(); src.traverse(o => o.geometry?.dispose()); for (const m of Object.values(M)) { if (!m.isMaterial) continue; for (const k in m) if (m[k]?.isTexture && m[k] !== env && !m[k].isRenderTargetTexture) T.add(m[k]); m.dispose(); } T.forEach(t => t.dispose()); } };
+  let ringan = () => {}; if (bisa) try { ringan = buatRingan([[main.shell, .004], [main.cabin, .008], ...main.wheels.map(w => [w.piv, .003])]); } catch (e) { console.warn('versi ringan dilewati', e); }
+  return { ...main, ref, view, ringan, setEnv: e => { env = e; for (const m of Object.values(M)) if (m?.envMap) m.envMap = e; }, redup: f => { if (Math.abs(f - (M.f ?? 1)) < .01) return; M.f = f; for (const m of Object.values(M)) if (m?.envMap) { m.userData.e ??= m.envMapIntensity; m.envMapIntensity = m.userData.e * f; } }, lampR: M.merah, spion: [M.spion, M.spionluar], cockpit: { spin: main.spin, g: cv.getContext('2d'), tex: gtex, putar: spec.cockpit.putar, jam: JAM[spec.id], eye: new THREE.Vector3(mata[0], mata[1] - cg, mata[2] + off) },
+    buang() { ringan.buang?.(); const T = new Set(); src.traverse(o => o.geometry?.dispose()); for (const m of Object.values(M)) { if (!m.isMaterial) continue; for (const k in m) if (m[k]?.isTexture && m[k] !== env && !m[k].isRenderTargetTexture) T.add(m[k]); m.dispose(); } T.forEach(t => t.dispose()); } };
 }
 
 // Jam digambar per mobil: js/jam/<id>.js. latar(g) sekali, hidup(g, data) tiap ~15x per detik.

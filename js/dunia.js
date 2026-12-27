@@ -57,7 +57,7 @@ export class Dunia {
     // arah matahari tiap zona sedikit berbeda (bayangannya dipanggang); pindahnya pelan di jalan penghubung
     let zS = D.zona; if (!zS) { let bd = 1e9; for (const k of this.zona) { const d = jarak(k.batas, x, z); if (d < bd) { bd = d; zS = k; } } } this.S.set(...zS.matahari); WAKTU.S.value.lerp(this.S, dt ? 1 - Math.exp(-dt * .8) : 1).normalize();
     KABUT.fd.value += ((D.zona && !ar ? D.zona.kabut : .0019) - KABUT.fd.value) * (dt ? 1 - Math.exp(-dt * .9) : 1);
-    this.langit.visible = !dalam; this.tol.darat.visible = this.tol.laut.visible = !dalam; // digambar setelah gedung, jadi yang tertutup gedung tidak makan biaya; dari terowongan pun terlihat lewat mulutnya this.kotaAktif = null;
+    this.langit.visible = !dalam; this.tol.darat.visible = this.tol.laut.visible = !dalam; this.kotaAktif = null; // laut & tanah digambar setelah gedung; dari terowongan pun terlihat lewat mulutnya
     for (const k of this.zona) { const d = jarak(k.batas, p.x, p.z), v = !dalam && d < jauh; k.akar.visible = v; if (v) { const w = wet && k === D.zona && Math.abs(p.y) < 12; k.update(cam, this.fr, dt, w); if (w) this.kotaAktif = k; } } const a = this.arena, da = jarak(a.batas, p.x, p.z); a.akar.visible = !dalam && da < 420; a.mirror.visible = wet && ar;
     this.tol.update(cam, this.fr, dt, dalam ? 330 : tinggiJ ? 620 : diTol ? 420 : 170);
     // cahaya untuk mobil pemain: satu lampu langit + satu matahari, warnanya mengikuti tempat

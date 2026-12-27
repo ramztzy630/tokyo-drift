@@ -12,6 +12,7 @@ Purwarupa dari `PLAN.md`: Shibuya, Ginza, dan Odaiba dari data peta asli, disamb
 - `js/kota.js` kota (cahaya senja/malam, relief fasad, langit, warna akhir, pantulan, pemilihan bagian yang tampak), `js/medan.js` batas jalan dan tinggi trotoar.
 - `blender/kota/` kota: `fasad.py` modul gedung dan toko, `properti.py` tiang/lampu/kendaraan, `bangun.py` merakit satu zona jadi `model/<zona>.bin` + dua gambar: `-cahaya` (lampu malam) dan `-senja` (tinggi bayangan matahari, tanah yang kena sinar, langit terlihat).
 - `peta/` pengambil data jalan dan gedung. `alat/` pembuat papan iklan, pengemas tekstur, dan suara mesin.
+- `js/ringan.js` versi menengah mobil pemain untuk kamera kejar (dihitung saat memuat dengan meshoptimizer, MIT). `js/catat.js` catatan FPS selama menyetir. `test/irama.cjs` menguji mode Stabil 60 dan resolusi otomatis dengan layar dan GPU tiruan; `test/tahan.cjs` mencari kerja/memori yang menumpuk selama 12 menit menyetir.
 - Foto acuan mobil (`ref/`) tidak ikut di repo.
 - `blender/` model mobil: `bodi.py` permukaan, `potong.py` panel, `mobil/<id>*.py` bentuk tiap mobil (aturannya di `mobil/__init__.py`), `ekspor.py` penyederhanaan + AO. `blender/buat.sh <id>` membangun ulang `model/<id>.glb` (perlu `pip install bpy`, `npm install`).
 - `alat/suara.py <id>` membuat suara mesin tiap mobil (`model/suara-<id>.bin`), diperiksa `alat/uji_suara.py`.
