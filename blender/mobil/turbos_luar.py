@@ -63,16 +63,17 @@ def rakit_mobil(h=.013):
     add('merah', pita([(x, .785 + .030 * (abs(x) / .85) ** 3) for x in np.linspace(-.845, .845, 64)], 2, -2.4, -1.3, lebar=.012, naik=.0022))
     for y0, x0, x1 in ((.722, .575, .795), (.750, .575, .838)): add('merah', dua(pita([(x, y0 + .02 * max(0, (x - .72) / .12) ** 2) for x in np.linspace(x0, x1, 12)], 2, -2.4, -1.3, lebar=.0055, naik=.003)))
     # lampu depan: mangkuk, cincin, 4 proyektor, kaca
-    lv, lf, ln = K.ambil('lampu'); add('mika', dua((lv + ln * .001, lf, ln))); add('abu', P('lampu', geser=-.045, dinding=True)); add('piano', P('cincin', geser=.0015, dinding=True))
+    lv, lf, ln = K.ambil('lampu'); add('mika', dua((lv + ln * .001, lf, ln))); add('cahaya', P('lampu', geser=-.045, dinding=True)); add('piano', P('cincin', geser=.0015, dinding=True))
     c, cn = ke_permukaan([HL], 2, 2.3, 1.2); c, cn = c[0], cn[0]; from mathutils import Vector; q = Vector((1, 0, 0)).rotation_difference(Vector(cn)); R = np.array(q.to_matrix()); ori = lambda m, o=(0, 0, 0): (m[0] @ R.T + c + R @ np.array(o), m[1], m[2] @ R.T)
-    add('krom', dua(ori(putar([(-.030, .044), (-.010, .052), (-.006, .046), (-.022, .032)], 32)))); add('drl', dua(ori(putar([(-.028, .0001), (-.020, .014), (-.016, .024), (-.022, .034)], 24, tajam=.2))))
-    add('krom', dua(ori(putar([(-.036, .050), (-.030, .070), (-.018, .092), (-.010, .100)], 36))))
-    for t in (45, 135, 225, 315): a = np.radians(t); add('drl', dua(ori(pindah(balok((.012, .050, .046), b=.006, taper=(1, .62)), rx=a - np.pi / 2), (-.014, .076 * np.cos(a), .076 * np.sin(a)))))
+    # proyektor tengah (lensa terang dalam cincin krom), piring pemantul, lalu 4 balok DRL besar mengelilinginya
+    add('krom', dua(ori(putar([(-.030, .047), (-.006, .053), (-.003, .048), (-.020, .037)], 32)))); add('drl', dua(ori(putar([(-.008, .0001), (-.010, .016), (-.015, .029), (-.022, .038)], 24, tajam=.2))))
+    add('krom', dua(ori(putar([(-.036, .053), (-.032, .070), (-.022, .092), (-.010, .104)], 36)))); add('piano', *[dua(ori(pindah(balok((.010, .007, .046), b=.001), rx=np.radians(t) - np.pi / 2), (-.018, .078 * np.cos(np.radians(t)), .078 * np.sin(np.radians(t))))) for t in (0, 90, 180, 270)])
+    for t in (45, 135, 225, 315): a = np.radians(t); add('drl', dua(ori(pindah(balok((.014, .066, .046), b=.008, taper=(1, .60)), rx=a - np.pi / 2), (-.010, .078 * np.cos(a), .078 * np.sin(a)))))
     # ---- bilah DRL ganda melayang di bukaan samping, kisi mendatar ----
     xs = np.linspace(.405, .795, 16); yb = lambda x: .404 + .020 * np.clip((x - .40) / .3, 0, 1); a, an = ke_permukaan(np.stack([xs, yb(xs)], 1), 2, 2.4, 1.2); a = a - [0, 0, .004]
-    add('piano', dua(sapu(a, kotak(.016, .017, .3), up=(0, 1, 0))))
+    add('piano', dua(sapu(a, kotak(.018, .017, .3), up=(0, 1, 0))))
     s_ = (xs > .435) & (xs < .770)
-    for d in (-.0085, .0085): add('drl', dua(sapu(a[s_] + an[s_] * .0145 + [0, d, 0], kotak(.004, .0036, .5), up=(0, 1, 0))))
+    for d in (-.0098, .0098): add('drl', dua(sapu(a[s_] + an[s_] * .0145 + [0, d, 0], kotak(.0056, .0040, .5), up=(0, 1, 0))))
     for y in (.352, .318, .284, .250): x = np.linspace(.388, .800, 14); q, _ = ke_permukaan(np.stack([x, np.full(14, y)], 1), 2, 2.4, 1.2); add('abu', dua(sapu(q - [0, 0, .022], [(-.018, -.006), (.012, .002), (.013, .006), (-.018, .002)], up=(0, 1, 0))))
     for y in np.linspace(.222, .372, 7): x = np.linspace(-.325, .325, 14); q, _ = ke_permukaan(np.stack([np.abs(x), np.full(14, y)], 1), 2, 2.4, 1.2); q[:, 0] = x; add('gelap' if y < .36 else 'abu', sapu(q - [0, 0, .030], kotak(.010, .0035, .4), up=(0, 1, 0)))
     add('abu', *[balok((.004, .165, .012), (x, .295, 2.180), b=0) for x in np.linspace(-.24, .24, 7)])

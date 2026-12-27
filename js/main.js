@@ -3,7 +3,7 @@ import { Car, defaultAssist, SUSP } from './physics.js'; import { CARS, SETUPS, 
 import { setWaktu, WAKTU } from './kota.js'; import { Dunia, NAMA } from './dunia.js'; import { siapkanAset, kemajuan } from './aset.js'; import { Lapis, TINGKAT } from './lapis.js'; import { PetaMini } from './petamini.js'; import { Lalin } from './lalin.js'; import { buka } from './kota.js'; import { loadCar, drawGauge } from './carmesh.js';
 import { Controls } from './controls.js'; import { Skids, Smoke, Sound, Api } from './fx.js'; import { siapkanJam, perbaruiJam, setirSvg, perbaruiBan } from './hud.js'; import { STAGES, stats } from './bench.js';
 
-const $ = i => document.getElementById(i), stage = $('stage'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), VER = 'fase 5.1';
+const $ = i => document.getElementById(i), stage = $('stage'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), VER = 'fase 5.2';
 const KEY = 'td-setelan-1', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const opt = { mobil: 'gt3rs', susp: 'standar', bloom: true, lalin: 'sedang', setir: 'bulat', waktu: 'senja', peta: 'shibuya', grip: 'sedang', spin: true, spion: true, detail: 'tinggi', setup: 'drift', wet: true, auto: true, abs: true, tc: false, esc: false, counter: 90, sens: 100, res: 'auto', sound: true, cam: 0, best: 0, ...saved };
 if (!CARS[opt.mobil]) opt.mobil = 'gt3rs'; if (opt.res !== 'auto' && !(+opt.res >= 50)) opt.res = 'auto';
@@ -105,7 +105,7 @@ function spion() {
   const on = opt.spion && opt.cam === 1 && state !== 'menu' && !bench, M = vis.spion; if (on !== (M[0].map !== null)) { for (const m of M) { m.map = on ? spT.texture : null; m.color.set(on ? 0xffffff : 0x39424c); m.needsUpdate = true; } spN = 0; } if (!on || spN++ % 3) return;
   spC.position.set(0, .55, -.9).applyQuaternion(vis.car.quaternion).add(vis.car.position); spC.quaternion.copy(vis.car.quaternion).multiply(tq.setFromEuler(eu.set(-.03, 0, 0))); const mv = cermin.visible; vis.car.visible = beam.visible = blob.visible = cermin.visible = false; siluet.visible = false; renderer.setRenderTarget(spT); renderer.render(scene, spC); renderer.setRenderTarget(null); vis.car.visible = beam.visible = blob.visible = true; cermin.visible = mv;
 }
-let gaugeT = 0, hudT = 0; const lamps = [new THREE.Color(0x9c120b), new THREE.Color(0xff3524)];
+let gaugeT = 0, hudT = 0; const lamps = [new THREE.Color(.72, .030, .016), new THREE.Color(2.6, .17, .10)];
 function sync(dt) {
   vis.car.position.set(car.pos[0], car.pos[1], car.pos[2]); vis.car.quaternion.set(car.q[0], car.q[1], car.q[2], car.q[3]); ref.position.copy(vis.car.position); ref.quaternion.copy(vis.car.quaternion);
   car.wheels.forEach((w, i) => { for (const v of [vis.wheels[i], refW[i]]) { v.piv.position.y = w.mount - w.len; v.piv.rotation.y = w.steer; v.spin.rotation.x = w.spin; } });

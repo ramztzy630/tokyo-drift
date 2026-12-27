@@ -85,6 +85,11 @@ def rakit_kabin():
             v = np.array(q[0], float); g = np.sign(v[:, 0]) + (v[:, 0] == 0); w = v * np.stack([g, 0 * g + 1, 0 * g + 1], 1); hati = w[:, 1] > .60
             for _ in range(3): nn, d = bodi.normal(w); lewat = hati & (d > -.009); w = np.where(lewat[:, None], w - nn * np.clip(d + .009, 0, .05)[:, None], w)
             v = w * np.stack([g, 0 * g + 1, 0 * g + 1], 1); B[k][i] = (v, *q[1:])
+    for q in B.values():                                    # jok/dinding belakang jangan sampai menembus pundak bodi yang menyempit
+        for j, m in enumerate(q):
+            v = np.array(m[0], float); a = v[:, 2] < -.22; w = np.interp(v[:, 2], [-.42, -.34], [.515, .75]); w = np.where(v[:, 1] > .60, w, 9.); v[:, 0] = np.clip(v[:, 0], -w, w)
+            for _ in range(40): d = np.clip(SB.field(np.abs(v[a, 0]), v[a, 1], v[a, 2]) + .016, 0, .05); v[a, 0] -= np.sign(v[a, 0]) * d * .9
+            q[j] = (v, *m[1:])
     return B
 def setir():
     """Setir di titik nol, sumbu putar = z, muka ke -z: lingkar alcantara nyaris bundar beralas sedikit rata, palang samping karbon lebar, palang bawah ganda, tombol biru/merah."""

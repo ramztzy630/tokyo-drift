@@ -29,10 +29,14 @@ for (node, g), L in gab.items():
 # AO: roda dan setir dibake di tempatnya sendiri; bodi+kabin bersama
 def bake(kel, tampak):
     for (nd, g), (o, c) in OB.items(): o.hide_render = nd not in tampak or g in ('kaca', 'mika', 'stiker')
-    s.cycles.samples = 24; bpy.ops.object.select_all(action='DESELECT'); a = [o for (nd, g), (o, c) in OB.items() if nd in kel and g in ('cat', 'karbon', 'polos', 'kilap', 'alkantara', 'kulit', 'piano')]
+    s.cycles.samples = 48; bpy.ops.object.select_all(action='DESELECT'); a = [o for (nd, g), (o, c) in OB.items() if nd in kel and g in ('cat', 'karbon', 'polos', 'kilap', 'alkantara', 'kulit', 'piano', 'cahaya')]
     for o in a: at = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = at; o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
-bake(('bodi',), ('bodi',)); 
+# cat dibake 5 mm di atas permukaannya: titik yang tertutup pita garis panel (naik 2 mm) tidak jadi hitam
+def geser_cat(j):
+    if ('bodi', 'cat') not in OB: return
+    o = OB[('bodi', 'cat')][0]; n = len(o.data.vertices); p, q = np.zeros(n * 3, 'f4'), np.zeros(n * 3, 'f4'); o.data.vertices.foreach_get('co', p); q = geser_cat.n if j < 0 else (o.data.vertices.foreach_get('normal', q), q)[1]; geser_cat.n = q; o.data.vertices.foreach_set('co', p + q * j); o.data.update()
+geser_cat(.005); bake(('bodi',), ('bodi',)); geser_cat(-.005)
 # kabin & setir: cahaya langit lewat kaca (langsung + pantulan), bukan AO rata
 def bake_langit():
     w = s.world; w.use_nodes = True; t = w.node_tree; g, sp, mr = t.nodes.new('ShaderNodeTexCoord'), t.nodes.new('ShaderNodeSeparateXYZ'), t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -.15; mr.inputs[2].default_value = .55; mr.inputs[3].default_value = .16; mr.inputs[4].default_value = 1.15; t.links.new(g.outputs['Generated'], sp.inputs[0]); t.links.new(sp.outputs[2], mr.inputs[0]); t.links.new(mr.outputs[0], t.nodes['Background'].inputs[1]); t.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
@@ -47,10 +51,14 @@ def bake_langit():
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS')
     for (nd, g), (o, c) in OB.items():
         if nd == 'setir': o.location = (0, 0, 0); o.rotation_euler = (0, 0, 0)
+def saring(o, a, r=.055, k=28):
+    """AO cat: titik yang kebetulan tertutup garis panel/celah tipis jangan menggelapkan segitiga lebar di sekitarnya (ambil median tetangga searah)"""
+    from scipy.spatial import cKDTree; n = len(o.data.vertices); p, q = np.zeros(n * 3, 'f4'), np.zeros(n * 3, 'f4'); o.data.vertices.foreach_get('co', p); o.data.vertices.foreach_get('normal', q); p, q = p.reshape(-1, 3), q.reshape(-1, 3); a = a.reshape(-1, 4).copy()
+    d, i = cKDTree(p).query(p, k); ok = (d < r) & (np.einsum('ij,ikj->ik', q, q[i]) > .80); v = np.where(ok, a[i, 0], np.nan); a[:, 0] = np.maximum(np.nanpercentile(v, 60, axis=1), a[:, 0] * .5 + .5 * np.nanmean(v, 1)); return a.ravel()
 bake_langit(); bake(('roda_depan',), ('roda_depan',)); bake(('roda_belakang',), ('roda_belakang',)); print('AO', round(time.time() - t0, 1), flush=True)
 for (nd, g), (o, c) in OB.items():
     o.hide_render = False; at = o.data.color_attributes.get('Col'); ao = np.ones(len(c))
-    if at: a = np.zeros(len(c) * 4, 'f4'); at.data.foreach_get('color', a); ao = a.reshape(-1, 4)[:, 0]; ao = np.clip((ao - .08) / .80, 0, 1); ao = .22 + .78 * ao if g != 'cat' else .45 + .55 * ao; ao = np.clip(a.reshape(-1, 4)[:, 0] * 2.4, 0, 1.6) ** .64 + .05 if nd in ('kabin', 'setir') else ao
+    if at: a = np.zeros(len(c) * 4, 'f4'); at.data.foreach_get('color', a); a = saring(o, a) if (nd, g) == ('bodi', 'cat') else a; ao = a.reshape(-1, 4)[:, 0]; ao = np.clip((ao - .08) / .80, 0, 1); ao = .22 + .78 * ao if g != 'cat' else .45 + .55 * ao; ao = np.clip(a.reshape(-1, 4)[:, 0] * 2.4, 0, 1.6) ** .64 + .05 if nd in ('kabin', 'setir') else ao
     else: at = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
     at.data.foreach_set('color', np.hstack([c * ao[:, None], np.ones((len(c), 1))]).astype('f4').ravel()); o.data.color_attributes.active_color = at; o.data.color_attributes.render_color_index = 0
 tri = {}

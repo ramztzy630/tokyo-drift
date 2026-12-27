@@ -25,16 +25,22 @@ def dalam(z, y):
 def luar(z, y):
     w = W_(z); w = w - np.maximum(y - .58, 0) ** 2 * (1.05 + .55 * bump(z, .2, .7)); pintu = ss(1.0, .6, z) * ss(-.75, -.2, z)
     w = w - pintu * (.030 * ss(.68, .50, y) - .020 * ss(.26, .17, y))
-    w = w + .014 * np.maximum(0, 1 - np.abs(y - .235 + .02 * (z + .5)) / .035) * ss(-.02, -.35, z) * ss(-1.0, -.75, z)                      # garis sorot di bawah panel belakang
+    w = w + .010 * bump(y, .232 - .02 * (z + .5), .034) * ss(.05, -.40, z)                      # garis sorot di bawah panel belakang
     w = w - np.maximum(.38 - y, 0) * .10 * ss(1.5, 1.8, z)
     for c, R, q in ((1.335, .375, .327), (-1.335, .397, .3485)): w = w + .008 * bump(np.hypot(z - c, y - q), R + .012, .028)
     return w
+# ceruk sayap di dek belakang (z,x): tepi belakang tajam berbentuk U, ke depan melandai ke penutup mesin
+CERUK = halus([(-1.10, -.9), (-1.10, .56), (-1.24, .640), (-1.42, .672), (-1.56, .655), (-1.67, .600), (-1.755, .500), (-1.810, .350), (-1.832, .150), (-1.835, 0), (-1.835, -.9)], 2)
+_cz, _cx = np.arange(-2.0, -1.0, _g), np.arange(-.05, .85, _g); _Q = np.stack(np.meshgrid(_cz, _cx, indexing='ij'), -1).reshape(-1, 2); _C = sdf(_Q, CERUK).reshape(len(_cz), len(_cx))
+def ceruk(x, z):
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); q = -map_coordinates(_C, [(z.ravel() + 2.) / _g, (np.abs(x.ravel()) + .05) / _g], order=1, mode='nearest').reshape(z.shape)
+    return (.030 + .046 * ss(.18, .56, x)) * ss(-.003, .026 + .060 * ss(.44, .62, x), q) * ss(-1.36 + .16 * ss(.50, .36, x), -1.62, z)
 side = luar      # cekungan pintu dibuat sebagai panel terpisah (p1_luar) supaya tepinya tajam
 def _dek(x, z):
     cx = CROWNX(z); h = HOOD(z) - .08 * x ** 2 - .25 * np.maximum(x - .45, 0) ** 2 * ss(1.2, 1.5, z)
-    f = CROWN(z) - (x - cx) ** 2 / (2 * np.where(x > cx, .30, np.where(z > .9, .34, .20 + .14 * ss(-.6, -1.2, z))))
+    f = CROWN(z) - (x - cx) ** 2 / (2 * np.where(x > cx, .30, np.where(z > .9, .34, .20 + .09 * ss(-.6, -1.2, z))))
     xo = .125 + np.clip(1.985 - z, 0, .36) * .95; lub = .052 * ss(1.50, 1.93, z) * ss(2.000, 1.945, z) * ss(.050, .125, x) * ss(xo + .030, xo - .075, x)       # dua lubang kap
-    d = smax(h, f, .035) - lub
+    d = smax(h, f, .035 + .035 * ss(-.8, -1.3, z)) - lub - ceruk(x, z)
     return d - .030 * ss(.70, .20, z) * ss(-.75, -.25, z) * bump(x, .690, .055)
 def _ny(f, a, b): return f / np.sqrt(1 + a * a + b * b)
 D = 1e-3

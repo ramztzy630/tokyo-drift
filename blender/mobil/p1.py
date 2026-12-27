@@ -5,9 +5,9 @@ try: from mobil.p1_kabin import rakit_kabin, setir, SETIR, MATA
 except ImportError:
     rakit_kabin = setir = lambda: {}; SETIR, MATA = (.37, .74, .30, .36), (.37, 1., -.32)
 RODA = dict(depan=(.829, .327, 1.335), belakang=(.802, .3485, -1.335))
-WARNA = dict(jahit=(.80, .20, .015), velg=(.042, .043, .046), titanium=(.42, .37, .32), kaliper=(.75, .17, .008), alkantara=(.040, .041, .044), kulit=(.030, .031, .033), oranye2=(.75, .19, .010))
-GRUP = {'piano': 'piano'}
-BAHAN = {'cat': dict(col=(.80, .205, .008), metal=.05, rough=.20, coat=1), 'velg': dict(col=(.042, .043, .046), metal=.6, rough=.32), 'titanium': dict(col=(.42, .37, .32), metal=1, rough=.28), 'oranye2': dict(col=(.75, .19, .010), rough=.3, coat=.6), 'kaliper': dict(col=(.75, .17, .008), rough=.35, coat=.5), 'jahit': dict(col=(.8, .20, .015), rough=.6), 'piano': dict(col=(.006, .006, .007), rough=.06, coat=1)}
+WARNA = dict(jahit=(.80, .20, .015), velg=(.042, .043, .046), titanium=(.42, .37, .32), kaliper=(.75, .17, .008), perak=(.46, .45, .43), alkantara=(.040, .041, .044), kulit=(.030, .031, .033), oranye2=(.75, .19, .010))
+GRUP = {'piano': 'piano', 'perak': 'kilap'}
+BAHAN = {'perak': dict(col=(.46, .45, .43), metal=.9, rough=.30), 'cat': dict(col=(.80, .205, .008), metal=.05, rough=.20, coat=1), 'velg': dict(col=(.042, .043, .046), metal=.6, rough=.32), 'titanium': dict(col=(.42, .37, .32), metal=1, rough=.28), 'oranye2': dict(col=(.75, .19, .010), rough=.3, coat=.6), 'kaliper': dict(col=(.75, .17, .008), rough=.35, coat=.5), 'jahit': dict(col=(.8, .20, .015), rough=.6), 'piano': dict(col=(.006, .006, .007), rough=.06, coat=1)}
 def _lambang(d, x, y, w, c):
     """sapuan runcing melengkung (gambar sendiri) dalam kotak lebar w, tinggi w/2"""
     t = np.linspace(0, 1, 40)[:, None]; q = lambda a, b, e: (1 - t) ** 2 * np.array(a) + 2 * t * (1 - t) * np.array(b) + t ** 2 * np.array(e)
@@ -18,11 +18,11 @@ def gambar(D):
     _lambang(d, 16 * S, 4 * S, 480 * S, (235, 96, 20, 255)); f = _font(150 * S); wd = d.textlength('McLaren', font=f); T = Image.new('RGBA', (int(wd) + 20, 250 * S), (0, 0, 0, 0)); ImageDraw.Draw(T).text((10, 128 * S), 'McLaren', font=f, fill=W, anchor='lm'); T = T.resize((960 * S, 250 * S), Image.LANCZOS); A.paste(T, (544 * S, 0), T)
     d.text((1792 * S, 132 * S), 'P1', font=_font(230 * S), fill=W, anchor='mm')
     # sarang lebah: baris v .25-.5 (y 512..768) penuh lebar
-    r, w = 11 * S, 3 * S; dy = r * 1.5; dx = r * np.sqrt(3)
+    r, w = 15 * S, 4 * S; dy = r * 1.5; dx = r * np.sqrt(3)
     for j in range(int(256 * S / dy) + 3):
         for i in range(int(2048 * S / dx) + 3):
             cx, cy = i * dx + (j % 2) * dx / 2, 512 * S + j * dy; P = [(cx + r * np.sin(k * np.pi / 3), cy + r * np.cos(k * np.pi / 3)) for k in range(7)]
-            if all(0 <= a <= 2048 * S and 512 * S <= b <= 768 * S for a, b in P): d.line(P, fill=(26, 27, 29, 255), width=w); d.line([(a, b - w * .3) for a, b in P[2:5]], fill=(96, 100, 105, 255), width=max(1, w // 2))
+            if all(0 <= a <= 2048 * S and 512 * S <= b <= 768 * S for a, b in P): d.line(P, fill=(24, 25, 27, 255), width=w); d.line([(a, b - w * .3) for a, b in P[2:5]], fill=(44, 46, 49, 255), width=max(1, w // 2))
     A.resize((2048, 1024), Image.LANCZOS).save(D + '/stiker.png')
     # layar.png: layar sentuh tegak 0,0-512,896; label & tombol di kanan
     q = 2; L = Image.new('RGB', (1024 * q, 1024 * q), (7, 8, 10)); d = ImageDraw.Draw(L); PT = (226, 230, 234); OR = (240, 120, 24); T = lambda x, y, t, s, c=PT, a='mm': d.text((x * q, y * q), t, font=_font(int(s * q)), fill=c, anchor=a); G = lambda P, c=PT, w=4: d.line([(x * q, y * q) for x, y in P], fill=c, width=int(w * q), joint='curve'); O = lambda x, y, r, c=PT, w=4, f=None: d.ellipse([(x - r) * q, (y - r) * q, (x + r) * q, (y + r) * q], outline=c, width=int(w * q), fill=f); RR = lambda x0, y0, x1, y1, r, f=None, o=None, w=2: d.rounded_rectangle([x0 * q, y0 * q, x1 * q, y1 * q], r * q, fill=f, outline=o, width=int(w * q))

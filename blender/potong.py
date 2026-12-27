@@ -36,6 +36,18 @@ class Kulit:
                 nf += [[a, ab, ad], [ab, b, d], [ab, d, ad]]; nl += [label if inn else lab] + [lab if inn else label] * 2
             full = ok & (c == 3); k.l[full] = label; keep = ~mix; k.f = np.vstack([k.f[keep], np.array(nf)]); k.l = np.concatenate([k.l[keep], np.array(nl, dtype='U14')])
         else: k.l[ok & (c == 3)] = label
+    def rapat(k, pilih, kali=1):
+        """rapatkan jaring di daerah pilih(titik pusat, normal) supaya celah yang lebih tipis dari sel tetap terpotong rapi"""
+        for _ in range(kali):
+            m = pilih(k.v[k.f].mean(1), k.n[k.f].mean(1)); E = lambda F: np.sort(np.stack([F, np.roll(F, -1, 1)], 2), 2); u = np.unique(E(k.f[m]).reshape(-1, 2), axis=0); N = len(k.v) + 1
+            p = (k.v[u[:, 0]] + k.v[u[:, 1]]) / 2; tengah = np.abs(k.v[u]).max(1)[:, 0] < 1.5e-3
+            for _ in range(2): n, d = bodi.normal(p); p = p - n * np.clip(d, -.01, .01)[:, None]
+            p[tengah, 0] = 0; key = u[:, 0] * N + u[:, 1]; e = E(k.f); q = e[..., 0] * N + e[..., 1]; j = np.clip(np.searchsorted(key, q), 0, len(key) - 1); ada = key[j] == q; b = len(k.v) + j; k.v = np.vstack([k.v, p]); k.n = np.vstack([k.n, bodi.normal(p)[0]]); c = ada.sum(1); nf, nl = [k.f[c == 0]], [k.l[c == 0]]
+            for n_ in (1, 2, 3):
+                i = np.where(c == n_)[0]; g = np.argmax(ada[i] if n_ < 2 else ~ada[i], 1) if n_ < 3 else np.zeros(len(i), int); P = lambda s: k.f[i, (g + s) % 3]; M = lambda s: b[i, (g + s) % 3]
+                T = [(P(0), M(0), P(2)), (M(0), P(1), P(2))] if n_ == 1 else [(M(1), P(2), M(2)), (P(0), P(1), M(1)), (P(0), M(1), M(2))] if n_ == 2 else [(P(0), M(0), M(2)), (M(0), P(1), M(1)), (M(2), M(1), P(2)), (M(0), M(1), M(2))]
+                for t in T: nf.append(np.stack(t, 1)); nl.append(k.l[i])
+            k.f, k.l = np.vstack(nf), np.concatenate(nl)
     def ambil(k, label, geser=0., dinding=False, arah=None):
         """Sub-mesh; geser<0 = masuk ke dalam, dengan dinding di sekelilingnya."""
         f = k.f[np.isin(k.l, label if isinstance(label, (list, tuple)) else [label])]; u, inv = np.unique(f, return_inverse=True); f = inv.reshape(-1, 3); v, n = k.v[u], k.n[u]
