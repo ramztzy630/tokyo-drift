@@ -142,7 +142,7 @@ Kalau satu fase belum lulus, tidak lanjut ke fase berikutnya.
 | Blender 5.3.1 headless, ekspor GLB | Berhasil |
 | Bake cahaya di CPU | Berhasil, 44 detik untuk scene uji 1024 px / 64 sampel. Layak, tapi map harus di-bake per petak |
 | Data jalan dan gedung Tokyo | Berhasil untuk keempat zona |
-| FPS di Infinix | **Belum**, hanya bisa di HP kamu |
+| FPS di Infinix | Arena sekitar 80-90 FPS. Shibuya dan Ginza **belum** diukur |
 
 ## 10. Risiko
 

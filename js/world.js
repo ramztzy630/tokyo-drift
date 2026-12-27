@@ -1,5 +1,5 @@
 // Arena uji malam hari di tepi teluk. Cahaya "dimasak" ke satu lightmap; pantulan aspal = salinan terbalik di bawah aspal tembus.
-import * as THREE from '../vendor/three.module.js'; import { gedungArena } from './kota.js';
+import * as THREE from '../vendor/three.module.js'; import { gedungArena, buatLangit, WAKTU, KABUT } from './kota.js';
 const AREA = 320;
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const cvs = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
@@ -14,7 +14,7 @@ export function buildWorld(scene, env, T) {
   const both = o => { scene.add(o); const m = o.clone(); mirror.add(m); return o; };
   const colliders = { boxes: [], posts: [] };
   scene.background = new THREE.Color(0x141b22); scene.fog = new THREE.Fog(0x141b22, 120, 620);
-  scene.add(new THREE.HemisphereLight(0x9db4c6, 0x2a2622, 1.5)); const sun = new THREE.DirectionalLight(0xffdfb8, 1.6); sun.position.set(-30, 60, 25); scene.add(sun);
+  const langit = buatLangit(T.n); scene.add(langit); const hemi = new THREE.HemisphereLight(0x9db4c6, 0x2a2622, 1.5); scene.add(hemi); const sun = new THREE.DirectionalLight(0xffdfb8, 1.6); sun.position.set(-30, 60, 25); scene.add(sun);
 
   // ---- lightmap ----
   const px = v => (v / AREA + .5) * 1024;
@@ -100,14 +100,19 @@ export function buildWorld(scene, env, T) {
     ki.setMatrixAt(i, m4.compose(v3.set(c.x, c.y, c.z), q3.setFromEuler(e3.set(c.a, c.ry, 0, 'YXZ')), one)); dirty = true;
   }); if (dirty) ki.instanceMatrix.needsUpdate = true; return hit; };
 
-  const setWet = w => { groundMat.opacity = w ? .9 : 1; groundMat.needsUpdate = true; mirror.visible = true; asphalt.userData = w; groundMat.color.setScalar(w ? .86 : 1.12); };
-  return { colliders, mirror, glow, coneStep, coneReset, setWet, start: { x: pts[0].x + 14, z: at(6, 0)[1], yaw: Math.atan2(pts[4].x - pts[0].x, pts[4].z - pts[0].z) } };
+  const setWet = w => { groundMat.opacity = w ? .9 : 1; groundMat.needsUpdate = true; mirror.visible = true; asphalt.userData = w; waktu(); };
+  const waktu = () => { const s = WAKTU.senja.value; if (s) WAKTU.S.value.set(-.80, .25, .545); scene.background.copy(s ? KABUT.warna : c3.set(0x141b22)); scene.fog.color.copy(scene.background); hemi.color.set(s ? 0x8f8fc4 : 0x9db4c6); hemi.groundColor.set(s ? 0x7a4a38 : 0x2a2622); hemi.intensity = s ? 2 : 1.5; sun.color.set(s ? 0xff9550 : 0xffdfb8); sun.intensity = s ? 6 : 1.6; if (s) sun.position.copy(WAKTU.S.value).multiplyScalar(60); else sun.position.set(-30, 60, 25); groundMat.lightMapIntensity = s ? 8.5 : 5.4; groundMat.color.setRGB(...(s ? [1.05, .84, .78] : [.86, .95, 1.12])).multiplyScalar(asphalt.userData ? .86 : 1.12); };
+  return { waktu, terang: () => 1, colliders, mirror, glow, coneStep, coneReset, setWet, start: { x: pts[0].x + 14, z: at(6, 0)[1], yaw: Math.atan2(pts[4].x - pts[0].x, pts[4].z - pts[0].z) } };
 }
 
 // Lingkungan kecil untuk pantulan di bodi mobil
-export function buildEnv(renderer) {
-  const s = new THREE.Scene(); s.background = new THREE.Color(0x161d25);
+export function buildEnv(renderer, senja) {
+  const s = new THREE.Scene(); s.background = new THREE.Color(senja ? 0x6a4a5c : 0x161d25);
   const add = (c, i, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  add(0xffd2a0, 9, 5, 1.2, 4, 7, 2); add(0xe6f1ff, 9, 5, 1.2, -5, 7, -3); add(0xff5a44, 3, 3, 1.4, -8, 2, 6); add(0x55d8ea, 3, 4, 1.3, 8, 2, -5); add(0x5a6672, 1.6, 30, 2.5, 0, 2, 14); add(0x5a6672, 1.6, 30, 2.5, 0, 2, -14); add(0x6b7480, 1.2, 2.5, 30, 14, 1, 0); add(0x0b0d10, 1, 40, 40, 0, -4, 0);
-  const g = new THREE.PMREMGenerator(renderer), r = g.fromScene(s, .02).texture; g.dispose(); return r;
+  if (senja) { // langit senja: jingga di arah matahari (-x), ungu ke biru di atas, siluet gedung di cakrawala
+    const g = new THREE.SphereGeometry(30, 32, 20), p = g.attributes.position, c = [], a = new THREE.Color(), b = new THREE.Color(); for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 30, x = p.getX(i) / 30; a.setRGB(.95, .46, .27).multiplyScalar(.55 + .75 * Math.max(0, -x)); b.setRGB(.10, .15, .34); a.lerp(b, Math.min(1, Math.max(0, y) * 1.7)); if (y < 0) a.setRGB(.055, .042, .045); c.push(a.r, a.g, a.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+    add(0xffb070, 14, 2.6, 2.6, -13, 3.6, 2.5); add(0xffc890, 3.2, 9, .7, -9, 5.5, -5); add(0xff8a70, 1.6, 12, .8, 3, 7, 9); let q = 5; const rr = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283, h = 2 + rr() * 5; add(i % 3 ? 0x2a2230 : 0x6a4630, 1, 3.2, h, Math.cos(t) * 15, h / 2 - .5, Math.sin(t) * 15); }
+  } else { add(0xffd2a0, 9, 5, 1.2, 4, 7, 2); add(0xe6f1ff, 9, 5, 1.2, -5, 7, -3); add(0xff5a44, 3, 3, 1.4, -8, 2, 6); add(0x55d8ea, 3, 4, 1.3, 8, 2, -5); add(0x5a6672, 1.6, 30, 2.5, 0, 2, 14); add(0x5a6672, 1.6, 30, 2.5, 0, 2, -14); add(0x6b7480, 1.2, 2.5, 30, 14, 1, 0); add(0x0b0d10, 1, 40, 40, 0, -4, 0); }
+  const g = new THREE.PMREMGenerator(renderer), r = g.fromScene(s, senja ? .01 : .02).texture; g.dispose(); return r;
 }

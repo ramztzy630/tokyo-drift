@@ -14,12 +14,13 @@ def logo(d, x, y, h, w, warna, teks='GT3RS', miring=.42, lebar=1.0, jarak=1.32):
             q = [(x + (a * lebar + (1 - b) * miring) * h, y + b * h) for a, b in g]; d.line(q, fill=warna, width=int(w), joint='curve')
             for p in q: d.ellipse([p[0] - w / 2, p[1] - w / 2, p[0] + w / 2, p[1] + w / 2], fill=warna)
         x += jarak * lebar * h
-def buat():
+def karbon():
     n = 128; k = n // 8; im = np.zeros((n, n, 3), np.uint8)
     for y in range(n):
         for x in range(n):
             i, j = x // k, y // k; w = (i + j) % 4 < 2; t = ((y % k) if w else (x % k)) / k; e = np.sin(np.pi * t) ** .5; v = (50 if w else 32) * (.55 + .45 * e) + ((x + y) % 3) * 2; im[y, x] = (v, v * 1.02, v * 1.05)
     Image.fromarray(im).save(D + '/karbon.png')
+def gambar_gt3rs(D):
     S = 2; A = Image.new('RGBA', (2048 * S, 1024 * S), (8, 9, 10, 0)); d = ImageDraw.Draw(A); biru = (137, 158, 178, 255); H = (9, 10, 11, 255)
     # stiker samping: baris v .5-.75 = piksel y 256..512 (dari atas)
     y0, y1 = 256 * S, 512 * S; Y = lambda m: y1 - (m - .280) / .180 * (y1 - y0); X = lambda z: (z + .775) / 1.44 * 2048 * S
@@ -81,12 +82,11 @@ def uv(o, k, m):
         s = UVP[k]; v, n = m[0], np.abs(m[2]); t = np.where((n[:, 1:2] > .55), v[:, [0, 2]], np.where(n[:, 0:1] > n[:, 2:3], v[:, [2, 1]], v[:, [0, 1]])) / s
     if t is not None: l = me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv', np.asarray(t)[idx].ravel())
     return o
-def bahan():
-    import bpy, studio
-    if not os.path.exists(D + '/gauge.png') or os.path.getmtime(__file__) > os.path.getmtime(D + '/gauge.png'): buat()
+def bahan(mob):
+    import bpy, studio; E = D + '/' + mob.__name__.split('.')[-1]; os.makedirs(E, exist_ok=True); karbon(); mob.gambar(E)
     def m(n, f, r, met=0., coat=0., alpha=False, emis=0.):
-        a = studio.mat(n, (1, 1, 1), met, r, coat); t = a.node_tree; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{D}/{f}'); b = t.nodes['Principled BSDF']; t.links.new(i.outputs['Color'], b.inputs['Base Color'])
+        a = studio.mat(n, (1, 1, 1), met, r, coat); t = a.node_tree; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f if f[0] == '/' else f'{D}/{f}'); b = t.nodes['Principled BSDF']; t.links.new(i.outputs['Color'], b.inputs['Base Color'])
         if alpha: t.links.new(i.outputs['Alpha'], b.inputs['Alpha'])
         if emis: t.links.new(i.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = emis
         return a
-    return dict(karbon=m('karbon', 'karbon.png', .38, .2, .6), stiker=m('stiker', 'stiker.png', .4, alpha=True), layar=m('layar', 'layar.png', .3, emis=1.), gauge=m('gauge', 'gauge.png', .3, emis=1.2))
+    return dict(karbon=m('karbon', 'karbon.png', .38, .2, .6), stiker=m('stiker', E + '/stiker.png', .4, alpha=True), layar=m('layar', E + '/layar.png', .3, emis=1.), gauge=m('gauge', E + '/gauge.png', .3, emis=1.2))

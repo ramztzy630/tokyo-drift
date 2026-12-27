@@ -58,7 +58,7 @@ k = K(); k.tab((-.95, 0, 0), (-.95, .82, 0), .038, PUTIH, 8).tab((.95, 0, 0), (.
 k = K(); k.tab((0, 0, 0), (.06, 2.1, .03), .13, (.12, .085, .06), 8, .09); 
 for i in range(5): a = i * 1.257; k.tab((.06, 2.0, .03), (.06 + math.cos(a) * .8, 3.1 + .3 * (i % 2), .03 + math.sin(a) * .8), .05, (.12, .085, .06), 5, .02)
 for i in range(15): a = i * 2.4; q = math.sqrt(i / 15); y = 3.9 + 1.05 * (1 - q) + R.normal(0, .15); k.bola((math.cos(a) * q * 1.45, y, math.sin(a) * q * 1.45), .52 + .16 * R.random(), tuple(np.array(hsv(.24, .6, .07 + .04 * R.random()))), kasar=.13)
-for i in range(300): a, b = R.random() * 6.28, R.random(); r = 1.25 + .85 * R.random(); p = Vector((math.cos(a) * r * math.sin(b * 2.6), 4.1 + math.cos(b * 2.6) * r * .75, math.sin(a) * r * math.sin(b * 2.6))); M = Matrix.Translation(p) @ Matrix.Rotation(R.random() * 6, 4, 'X') @ Matrix.Rotation(R.random() * 6, 4, 'Y'); c = hsv(.23 + R.normal(0, .02), .62, .16 + .16 * R.random()); q = .17 + .1 * R.random(); [k._masuk(daun(q, b), c, 0, False, M) for b in (0, 1)]
+for i in range(300): a, b = R.random() * 6.28, R.random(); r = 1.25 + .85 * R.random(); p = Vector((math.cos(a) * r * math.sin(b * 2.6), 4.1 + math.cos(b * 2.6) * r * .75, math.sin(a) * r * math.sin(b * 2.6))); M = Matrix.Translation(p) @ Matrix.Rotation(R.random() * 6, 4, 'X') @ Matrix.Rotation(R.random() * 6, 4, 'Y'); c = hsv(.23 + R.normal(0, .02), .62, .16 + .16 * R.random()); q = .17 + .1 * R.random(); [k._masuk(daun(q, b), c, 0, False, M) for b in (0,)]          # satu sisi, bahan daun digambar dua sisi
 k.box((-.6, 0, -.6), (.6, .06, .6), (.10, .07, .05)); [k.box(a, b, (.35, .35, .34)) for a, b in (((-.66, 0, -.66), (.66, .1, -.6)), ((-.66, 0, .6), (.66, .1, .66)), ((-.66, 0, -.6), (-.6, .1, .6)), ((.6, 0, -.6), (.66, .1, .6)))]; k.selesai('pohon', 1.8)
 k = K()                                               # dua mesin jual otomatis
 for q, c in ((-1, (.62, .03, .03)), (0, (.72, .74, .76))):
@@ -97,6 +97,59 @@ for s in (-1, 1):
         if i < 3: [k.box((s * 1.44 - .012, 1.80, z + 1.05 + j * 1.45), (s * 1.44 + .012, 2.78, z + 2.38 + j * 1.45), (1, .97, .88), .9) for j in range(2)]
 for z in (-1, 1): k.box((-1.05, 1.9, z * L / 2 - .02), (1.05, 3.0, z * L / 2 + .02), (.03, .035, .04)); [k.box((s * .95 - .14, 1.2, z * L / 2 - .03), (s * .95 + .14, 1.36, z * L / 2 + .03), (1, .95, .9) if z > 0 else (1, .06, .04), 1) for s in (-1, 1)]
 k.selesai('kereta', 1., False)
+# ---------- isian trotoar & dinding ----------
+k = K(); k.tab((0, 0, 0), (0, .10, 0), .22, GELAP, 10).tab((0, 0, 0), (0, 3.1, 0), .022, PUTIH, 6).tab((0, 3.0, 0), (.62, 3.0, 0), .014, PUTIH, 5)       # bendera nobori
+k.loft([[(x, y, .05 * math.sin(y * 3.1) * x / .6 + o) for x, y in ((.03, y0), (.60, y0))] + [(.60, y0, .05 * math.sin(y0 * 3.1) + o + .008), (.03, y0, .008)] for y0, o in ((2.95, 0), (2.3, .01), (1.7, 0), (1.15, -.01))], (.78, .05, .04), .10); [k.box((.18, 1.4 + i * .36, .03), (.46, 1.62 + i * .36, .055), (.9, .88, .82), .12) for i in range(4)]; k.selesai('nobori')
+k = K(); [k.box((-.3, .02, -.012), (.3, 1.0, .012), GELAP, 0, 0, Matrix.Translation((0, 0, s * .22)) @ Matrix.Rotation(-s * .21, 4, 'X')) for s in (-1, 1)]; [k.box((-.25, .12, s * .012 - .004), (.25, .94, s * .012 + .004), (1, .82, .5), .55, 0, Matrix.Translation((0, 0, s * .22)) @ Matrix.Rotation(-s * .21, 4, 'X')) for s in (-1, 1)]; [k.box((-.17, .3 + i * .15, s * .02 - .004), (.17, .36 + i * .15, s * .02 + .004), (.25, .05, .03), 0, 0, Matrix.Translation((0, 0, s * .22)) @ Matrix.Rotation(-s * .21, 4, 'X')) for s in (-1, 1) for i in range(4)]; k.selesai('papana')
+def sepeda(k, dz, c):
+    for x in (-.52, .52):
+        P0 = [Vector((x + math.cos(a) * .31, .32 + math.sin(a) * .31, dz)) for a in np.linspace(0, 2 * math.pi, 13)]; [k.tab(a, b, .018, KARET, 4, tutup=False) for a, b in zip(P0, P0[1:])]; [k.tab((x, .32, dz), P0[i], .004, ABU, 3, tutup=False) for i in range(0, 12, 2)]
+    for a, b, r in (((-.52, .32), (-.14, .30), .013), ((-.14, .30), (-.24, .78), .016), ((-.14, .30), (.36, .72), .018), ((-.21, .66), (.36, .80), .016), ((-.52, .32), (-.21, .66), .011), ((.52, .32), (.36, .92), .015)): k.tab((*a, dz), (*b, dz), r, c, 5)
+    k.box((-.36, .78, dz - .07), (-.12, .84, dz + .07), GELAP, 0, .02).tab((.35, .95, dz - .25), (.35, .95, dz + .25), .013, ABU, 5).box((.42, .66, dz - .15), (.72, .9, dz + .15), (.25, .25, .25)).tab((-.14, .30, dz - .06), (-.14, .30, dz + .06), .07, ABU, 8)
+k = K(); [sepeda(k, i * .52 - .78, c) for i, c in enumerate(((.55, .57, .58), (.05, .10, .28), (.45, .05, .05), (.72, .70, .62)))]; k.selesai('sepeda')
+k = K(); k.box((-.95, 0, -.27), (.95, .52, .27), (.30, .29, .27), 0, .04).box((-.88, .5, -.2), (.88, .54, .2), (.05, .035, .02)); [k.bola((-.72 + i * .29, .68 + .05 * (i % 2), R.normal(0, .03)), .25, tuple(np.array(hsv(.27, .6, .10 + .05 * R.random()))), kasar=.10) for i in range(6)]; [k.bola((-.8 + i * .115, .86 + R.normal(0, .04), R.normal(0, .12)), .045, hsv(.94 + .1 * R.random(), .55, .85), n=1) for i in range(15)]; k.selesai('pot')
+k = K(); [k.bola((x, .24, z), .27, (.10, .11, .13), 0, (1, .95, 1), 2, .06) for x, z in ((-.45, 0), (.02, .12), (.45, -.05))]; k.bola((-.2, .55, 0), .24, (.62, .64, .60), 0, (1, .9, 1), 2, .05); [k.box((.75, i * .29, -.2), (1.25, .27 + i * .29, .2), hsv(q, .75, .5), 0, .015) for i, q in enumerate((.0, .15, .58))]; k.box((-1.2, 0, -.25), (-.75, .4, .15), (.40, .26, .13)).box((-1.15, .4, -.2), (-.8, .72, .12), (.44, .29, .15)); k.selesai('sampah')
+k = K()                                               # tangga darurat 4 lantai menempel dinding (dinding di z=0)
+BR = (.30, .28, .26)
+for f in range(4):
+    y = f * 3.4; k.box((-2.1, y + 3.3, .05), (2.1, y + 3.38, 1.25), BR); [k.tab((x, y + 3.38, 1.22), (x, y + 4.4, 1.22), .022, BR, 4) for x in np.linspace(-2.05, 2.05, 9)]; [k.tab((-2.1, y + q, 1.22), (2.1, y + q, 1.22), .022, BR, 4) for q in (3.9, 4.4)]; [k.tab((x, y + 4.4, .05), (x, y + 4.4, 1.22), .022, BR, 4) for x in (-2.08, 2.08)]
+    if f: d = 1 if f % 2 else -1; [k.box((d * (-1.35 + i * .27) - .13, y + .1 + i * .29, .15), (d * (-1.35 + i * .27) + .13, y + .13 + i * .29, 1.1), BR) for i in range(11)]; [k.tab((d * -1.45, y, z), (d * 1.5, y + 3.3, z), .045, BR, 4) for z in (.14, 1.12)]
+    k.box((-.45, y + 3.40, .0), (.45, y + 5.4, .06), (.42, .44, .43)).box((-.12, y + 5.5, .02), (.12, y + 5.6, .12), (.5, 1, .65), .8) if f < 3 else None
+[k.tab((x, 3.3, 1.2), (x, 13.7, 1.2), .05, BR, 5) for x in (-2.08, 2.08)]; k.selesai('tangga', .9, False)
+for nm, ca, cb in (('tenda', (.62, .06, .05), (.86, .83, .76)), ('tendahijau', (.06, .24, .17), (.86, .83, .76))):      # tenda bergaris 3,2 m, dinding di z=0
+    k = K()
+    for i in range(8): x0, x1 = -1.6 + i * .4, -1.2 + i * .4; c = ca if i % 2 == 0 else cb; k.loft([[(x0, .62, 0), (x1, .62, 0), (x1, .60, 0), (x0, .60, 0)], [(x0, .40, .62), (x1, .40, .62), (x1, .38, .62), (x0, .38, .62)], [(x0, .06, 1.15), (x1, .06, 1.15), (x1, .04, 1.15), (x0, .04, 1.15)]], c, .06); k.loft([[(x0, .06, 1.15), (x1, .06, 1.15), (x1, .06, 1.165), (x0, .06, 1.165)], [(x0 + .03, -.16, 1.16), (x1 - .03, -.16, 1.16), (x1 - .03, -.16, 1.175), (x0 + .03, -.16, 1.175)]], c, .06)
+    [k.tab((x, -.05, .02), (x, .05, 1.12), .015, ABU, 4) for x in (-1.55, 1.55)]; k.selesai(nm, .8, False)
+k = K(); k.tab((0, 0, 0), (.10, 1.9, .05), .15, (.13, .10, .075), 8, .10); A0 = Vector((.10, 1.85, .05))          # pohon yanagi: dahan menjuntai
+for i in range(9):
+    a = i * .7 + R.normal(0, .15); u = Vector((math.cos(a), 0, math.sin(a))); p = A0 + u * (.7 + .5 * R.random()) + Vector((0, 1.5 + .7 * R.random(), 0)); k.tab(A0, p, .05, (.13, .10, .075), 5, .02)
+    for j in range(8):
+        b = a + R.normal(0, .55); v = Vector((math.cos(b), 0, math.sin(b))); q = p + v * (.15 + .65 * R.random()) + Vector((0, .35 * R.random(), 0)); n = 5; pj = 1.3 + 1.1 * R.random(); c = hsv(.21 + R.normal(0, .015), .60, .20 + .16 * R.random()); w = Vector((-v.z, 0, v.x)) * (.055 + .05 * R.random()); T0 = [q + v * (.32 * math.sin(t * 1.5)) - Vector((0, pj * t ** 1.25, 0)) for t in np.linspace(0, 1, n)]
+        for h, (e, g) in enumerate(zip(T0, T0[1:])):
+            t = bmesh.new(); z = [t.verts.new(o) for o in (e - w, e + w, g + w * (1 - .16 * h), g - w * (1 - .16 * h))]; t.faces.new(z); k._masuk(t, c, 0, False)
+[k.bola((.10 + math.cos(i * 1.26) * .55, 3.55 + .2 * (i % 2), .05 + math.sin(i * 1.26) * .55), .62, tuple(np.array(hsv(.22, .6, .09))), kasar=.12) for i in range(6)]; k.box((-.6, 0, -.6), (.6, .06, .6), (.10, .07, .05)); k.selesai('yanagi', 1.8)
+k = K(); BT = (.62, .57, .47); k.box((-2.6, 0, -2.6), (2.6, 1.2, 2.6), BT, 0, .1).box((-2.1, 1.2, -2.1), (2.1, 5.4, 2.1), BT, 0, .06).box((-2.5, 5.4, -2.5), (2.5, 5.8, 2.5), BT, 0, .08).box((-1.7, 5.8, -1.7), (1.7, 6.9, 1.7), BT, 0, .05)      # menara jam di atap
+[k.box((sx * 1.95 - .22, 1.2, sz * 1.95 - .22), (sx * 1.95 + .22, 5.4, sz * 1.95 + .22), BT, 0, .04) for sx in (-1, 1) for sz in (-1, 1)]; k.tab((0, 6.9, 0), (0, 8.8, 0), 1.6, (.12, .20, .16), 8, .15).tab((0, 8.8, 0), (0, 11.4, 0), .06, (.7, .5, .2), 5)
+for a in range(4):
+    M = Matrix.Rotation(a * math.pi / 2, 4, 'Y'); T_ = lambda p: M @ Vector(p); k.tab(T_((0, 3.3, 2.1)), T_((0, 3.3, 2.2)), 1.45, (.5, .36, .14), 20).tab(T_((0, 3.3, 2.2)), T_((0, 3.3, 2.23)), 1.28, (1, .9, .68), 20, e=1)
+    for i in range(12): b = i * math.pi / 6; k.tab(T_((math.sin(b) * 1.0, 3.3 + math.cos(b) * 1.0, 2.24)), T_((math.sin(b) * 1.18, 3.3 + math.cos(b) * 1.18, 2.24)), .035, GELAP, 3)
+    k.tab(T_((0, 3.3, 2.26)), T_((-.52, 3.75, 2.26)), .06, GELAP, 4).tab(T_((0, 3.3, 2.26)), T_((.35, 4.22, 2.26)), .045, GELAP, 4)
+k.selesai('jamkota', 2, False)
+# ---------- menara merah-putih 333 m ----------
+k = K(); ORA, PTH = (.80, .16, .035), (.86, .80, .70); hw = lambda y: 39 * math.exp(-y / 58) + 2.6 * (1 - y / 420); warna = lambda y: ORA if y < 100 or int((y - 100) / 26) % 2 else PTH; Yy = [0, 16, 32, 48, 64, 80, 96, 110, 124, 137, 150, 163, 176, 189, 202, 214, 226, 238, 250]
+for a, b in zip(Yy, Yy[1:]):
+    ha, hb, c = hw(a), hw(b), warna(a + 1); t = .95 - a / 400
+    for sx, sz in ((1, 1), (1, -1), (-1, -1), (-1, 1)):
+        P1, P2, Q1, Q2 = Vector((sx * ha, a, sz * ha)), Vector((sx * hb, b, sz * hb)), Vector((-sz * ha, a, sx * ha)), Vector((-sz * hb, b, sx * hb)); k.tab(P1, P2, t * 1.25, c, 4, e=.34, tutup=False); k.tab(P2, Q2, t * .55, c, 4, e=.34, tutup=False)
+        if a >= 32: k.tab(P1, Q2, t * .42, c, 3, e=.30, tutup=False); k.tab(Q1, P2, t * .42, c, 3, e=.30, tutup=False)
+        else: k.tab(P1, (P2 + Q2) / 2, t * .5, c, 3, e=.30, tutup=False); k.tab(Q1, (P2 + Q2) / 2, t * .5, c, 3, e=.30, tutup=False)
+        if a < 80:                                    # kaki rangka: rusuk dalam
+            P3, P4 = P1 * .80, P2 * .80; P3.y, P4.y = a, b; k.tab(P3, P4, t * .7, c, 4, e=.30, tutup=False); k.tab(P1, P4, t * .35, c, 3, e=.30, tutup=False); k.tab(P3, P2, t * .35, c, 3, e=.30, tutup=False)
+for i in range(1, 10):                                # lengkung di antara kaki
+    for u in ((1, 0), (0, 1)):
+        for s in (-1, 1): f = lambda t: Vector(((-1 + 2 * t) * hw(34) * .86 if u[0] else s * hw(33 * math.sin(math.pi * t)), 33 * math.sin(math.pi * t), (-1 + 2 * t) * hw(34) * .86 if u[1] else s * hw(33 * math.sin(math.pi * t)))); k.tab(f((i - 1) / 9), f(i / 9), .5, ORA, 4, e=.3, tutup=False)
+k.box((-9.5, 143, -9.5), (9.5, 145, 9.5), PTH, .4, .5).box((-10, 145, -10), (10, 148.6, 10), (1, .86, .62), .9, .4).box((-9.7, 148.6, -9.7), (9.7, 150, 9.7), PTH, .5, .4).box((-10, 150, -10), (10, 153.6, 10), (1, .86, .62), .9, .4).box((-9.4, 153.6, -9.4), (9.4, 156, 9.4), PTH, .5, .6); [k.box((s * 10.02 - .05 if u else -10, y, -10 if u else s * 10.02 - .05), (s * 10.02 + .05 if u else 10, y + .25, 10 if u else s * 10.02 + .05), PTH, .3) for s in (-1, 1) for u in (0, 1) for y in (146.6, 151.6)]
+k.tab((0, 246, 0), (0, 249, 0), 4.2, PTH, 12, 5.2, e=.45).tab((0, 249, 0), (0, 252.4, 0), 5.2, (1, .86, .62), 12, e=.9).tab((0, 252.4, 0), (0, 254, 0), 5.2, PTH, 12, 3.6, e=.45); [k.tab((0, a, 0), (0, b, 0), r, c, 6, r2, e=.4) for a, b, r, r2, c in ((254, 270, 1.6, 1.5, ORA), (270, 286, 1.5, 1.3, PTH), (286, 302, 1.2, 1.0, ORA), (302, 318, .9, .7, PTH), (318, 333, .6, .3, ORA))]; k.bola((0, 333, 0), 1.0, (1, .05, .03), 1).box((-26, 0, -20), (26, 14, 20), (.5, .48, .45), 0, .4).box((-24, 2, 20), (24, 12, 20.2), (1, .85, .6), .7); k.selesai('menara', 6, False)
 hdr, raw, off = {}, [], 0
 for n, (v, f) in P.items():
     sc = 32000 / np.abs(v[:, :3]).max(); b = [np.round(v[:, :3] * sc).astype('<i2'), np.round(v[:, 3:6] * 127).astype('i1'), np.round(v[:, 6:10] * 255).astype('u1'), f.astype('<u2').reshape(-1)]; e = []
@@ -104,8 +157,9 @@ for n, (v, f) in P.items():
     hdr[n] = dict(b=e, s=float(1 / sc), nv=len(v), nt=len(f))
 j = json.dumps(hdr, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); z = zlib.compress(len(j).to_bytes(4, 'little') + j + b''.join(raw), 9); open(sys.argv[1], 'wb').write(z); print(len(z) // 1024, 'KB')
 if len(sys.argv) > 2:
-    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; x = 0; mt = bpy.data.materials.new('v'); mt.use_nodes = True; t = mt.node_tree; vc = t.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'c'; g = t.nodes.new('ShaderNodeGamma'); g.inputs[1].default_value = 2; t.links.new(vc.outputs[0], g.inputs[0]); b = t.nodes['Principled BSDF']; t.links.new(g.outputs[0], b.inputs['Base Color']); t.links.new(g.outputs[0], b.inputs['Emission Color']); t.links.new(vc.outputs[1], b.inputs['Emission Strength'])
+    bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; x = 0; PILIH = sys.argv[3].split(',') if len(sys.argv) > 3 else list(P); P = {n: P[n] for n in PILIH}; mt = bpy.data.materials.new('v'); mt.use_nodes = True; t = mt.node_tree; vc = t.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'c'; g = t.nodes.new('ShaderNodeGamma'); g.inputs[1].default_value = 2; t.links.new(vc.outputs[0], g.inputs[0]); b = t.nodes['Principled BSDF']; t.links.new(g.outputs[0], b.inputs['Base Color']); t.links.new(g.outputs[0], b.inputs['Emission Color']); t.links.new(vc.outputs[1], b.inputs['Emission Strength'])
     for i, (n, (v, f)) in enumerate(P.items()):
         me = bpy.data.meshes.new(n); w = np.ptp(v[:, 0]) + 1.2 if n != 'kereta' else 6; me.from_pydata(v[:, [0, 2, 1]].tolist(), [], f[:, ::-1].tolist()); a = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', v[:, 6:10].astype('f4').ravel()); me.materials.append(mt); o = bpy.data.objects.new(n, me); s.collection.objects.link(o); r = i // 8; o.rotation_euler[2] = math.pi + (.7 if n in ('taksi', 'van', 'kereta', 'vending') else .3); o.location = ((i % 8) * 5.5, -r * 9 + 9, 0)
         if n == 'kereta': o.location = (30, 22, 0)
+        if n == 'menara': o.location = (-40, 260, 0)
     c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); s.collection.objects.link(c); s.camera = c; c.location = (19, -34, 14); c.rotation_euler = (math.radians(74), 0, 0); c.data.lens = 34; w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.5, .55, .65, 1); l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); l.data.energy = 2; l.rotation_euler = (.7, .4, 0); s.collection.objects.link(l); s.render.engine = 'CYCLES'; s.cycles.samples = 12; s.cycles.use_denoising = True; s.view_settings.view_transform = 'Standard'; s.render.resolution_x, s.render.resolution_y = 1500, 700; s.render.filepath = sys.argv[2]; bpy.ops.render.render(write_still=True)

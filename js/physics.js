@@ -53,9 +53,9 @@ export class Car {
     this.w = [0, 0, 0];
     this.gear = 1; this.shiftT = 0; this.autoWait = 0; this.steer = 0; this.tcCut = 1; this.reverse = false;
     this.we = Math.max(this.s.engine.idle, 0) / RPM; this.thr = 0; this.beta = 0; this.speed = speed; this.kph = speed * 3.6;
-    this.ax = 0; this.ay = 0; this.hit = 0; this.limiter = 0; this.clutchTorque = 0;
+    this.ax = 0; this.ay = 0; this.hit = 0; this.limiter = 0; this.clutchTorque = 0; this.boost = 0;
     for (const w of this.wheels) { w.om = speed / w.r; w.zx = w.zy = 0; w.abs = 1; }
-    if (speed > 0) while (this.gear < this.s.gears.length && this.rpmAt(this.gear, speed) > 7600) this.gear++;
+    if (speed > 0) while (this.gear < this.s.gears.length && this.rpmAt(this.gear, speed) > this.s.engine.limit * .845) this.gear++;
     if (speed > 0) this.we = Math.max(this.we, this.rpmAt(this.gear, speed) / RPM);
     this.updateR();
   }
@@ -120,12 +120,12 @@ export class Car {
     if (A.auto && this.gear > 0 && this.shiftT <= 0) {
       this.autoWait -= dt;
       const rGround = this.rpmAt(this.gear, u), sliding = Math.abs(this.beta) > 0.2;
-      const up = sliding ? 8850 : 5200 + 3650 * smooth(0.25, 0.9, thrIn), down = sliding ? 2600 : 2000 + 3000 * smooth(0.3, 1, Math.max(thrIn, brk));
+      const kL = S.engine.limit / 9000, up = kL * (sliding ? 8850 : 5200 + 3650 * smooth(0.25, 0.9, thrIn)), down = kL * (sliding ? 2600 : 2000 + 3000 * smooth(0.3, 1, Math.max(thrIn, brk)));
       this.limT = this.limiter > 0 ? (this.limT || 0) + dt : Math.max(0, (this.limT || 0) - dt);
       if (this.gear === 1 && this.limT > 0.3 && !inp.clutch && hand < 0.1) { this.shift(1); this.autoWait = 0.6; this.limT = 0; }  // jangan mentok di gigi 1
       if (this.autoWait <= 0) {
         if (this.rpm > up && rGround > up * (sliding ? 0.5 : 0.86) && this.gear < S.gears.length && !inp.clutch && hand < 0.1) { this.shift(1); this.autoWait = 0.35; }
-        else if (this.gear > 1 && rGround < down && this.rpmAt(this.gear - 1, u) < 7900) { this.shift(-1); this.autoWait = 0.22; }
+        else if (this.gear > 1 && rGround < down && this.rpmAt(this.gear - 1, u) < 7900 * kL) { this.shift(-1); this.autoWait = 0.22; }
       }
     }
     const N = this.ratio(), rpm = this.rpm, E = S.engine;
@@ -139,7 +139,10 @@ export class Car {
     if (this.limiter > 0) thr = 0;
     if (rpm < E.idle) thr = Math.max(thr, clamp((E.idle - rpm) / 250, 0, 0.5));
     this.thr = thr;
-    const drag = 22 + rpm * 0.0072, Te = thr * (this.torqueAt(rpm) + drag) - drag;
+    // turbo: torsi di atas tekanan atmosfer datang terlambat; motor listrik mengisi celahnya
+    let puncak = this.torqueAt(rpm); if (E.turbo) { const t = thr * smooth(1200, 3400, rpm); this.boost += (t - this.boost) * Math.min(1, dt * (t > this.boost ? 5.5 : 9)); puncak *= 1 / E.turbo + (1 - 1 / E.turbo) * this.boost; }
+    const Mo = S.motor; if (Mo?.belakang && rpm < E.limit) puncak += Math.min(Mo.belakang.nm, Mo.belakang.kw * 1000 / Math.max(50, this.we)) * (this.shiftT > 0 ? .5 : 1);
+    const drag = 22 + rpm * 0.0072, Te = thr * (puncak + drag) - drag;
     // kopling: torsi pas untuk menyamakan putaran, dibatasi kapasitas gesek
     let cap = 0;
     if (N !== 0) {
@@ -155,6 +158,8 @@ export class Car {
     this.clutchTorque = Tc;
     const Ta = Tc * N * S.eff;
     const lockT = clamp((wl.om - wr.om) * S.tyre.iW / (2 * dt), -(set.preload + set.lockPct * Math.abs(Ta)), set.preload + set.lockPct * Math.abs(Ta));
+
+    let Td = 0; if (Mo?.depan && this.gear > 0 && thrIn > 0 && !inp.clutch) { const om = Math.max(5, (W[0].om + W[1].om) / 2); Td = Math.min(Mo.depan.nm * Mo.depan.rasio, Mo.depan.kw * 1000 / om) * thrIn * (this.escCut || 1) * (set.awd ?? 1) * clamp(1.6 - Math.max(W[0].kappa, W[1].kappa) / set.slipX, 0, 1); }
 
     // ---------- stabilitas (ESC) ----------
     let escBrakeL = 0, escBrakeR = 0; this.escCut = 1;
@@ -194,7 +199,7 @@ export class Car {
       w.steer = sa;
       let Fn = 0;
       // torsi roda
-      let drive = w.front ? 0 : Ta / 2 + (w.left ? -lockT : lockT);
+      let drive = w.front ? Td : Ta / 2 + (w.left ? -lockT : lockT);
       let Tb = (w.front ? S.brake.f : S.brake.r) * brk * (A.abs ? w.abs : 1) + (w.front ? 0 : S.brake.hand * hand);
       if (w.front) Tb += w.left ? escBrakeL : escBrakeR;
       if (comp <= 0) { w.ground = false; w.comp = 0; w.Fz = w.Fx = w.Fy = 0; w.zx = w.zy = 0; w.kappa = w.alpha = w.slip = w.slipV = 0; }

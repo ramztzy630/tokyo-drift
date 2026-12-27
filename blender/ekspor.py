@@ -1,10 +1,11 @@
 """Bangun -> sederhanakan -> bake AO ke warna titik -> GLB untuk game."""
 import sys, os, json, subprocess, tempfile, time, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, studio, gt3rs, bagian, kabin, tekstur; t0 = time.time(); OUT = sys.argv[1]
+import bpy, studio, bagian, tekstur, mobil; t0 = time.time(); M = mobil.muat(sys.argv[1]); OUT = sys.argv[2]
 WARNA = dict(hitam=(.013, .013, .014), gelap=(.004, .004, .0045), abu=(.028, .03, .033), alkantara=(.085, .087, .094), kulit=(.055, .056, .060), jahit=(.02, .07, .45), kuning=(.75, .55, .01), sabuk=(.02, .06, .28), oranye=(.8, .22, .01), merah2=(.30, .008, .008), ban=(.012, .012, .0125), kaliper=(.012, .012, .012), krom=(.62, .62, .64), velg=(.022, .055, .25), cakram=(.17, .17, .175))
-GRUP = {'spion': 'spion', 'spionluar': 'spionluar', **{k: 'polos' for k in ('hitam', 'gelap', 'abu', 'jahit', 'kuning', 'sabuk', 'oranye', 'merah2', 'ban', 'kaliper')}, **{k: 'kilap' for k in ('krom', 'velg', 'cakram')}, 'gauge': 'gauge'}
-B, K = gt3rs.rakit_mobil(.013); print('rakit', round(time.time() - t0, 1), flush=True)
-N = {'bodi': (B, (0, 0, 0)), 'kabin': (kabin.rakit_kabin(), (0, 0, 0)), 'setir': (kabin.setir(), (0, 0, 0)), 'roda_depan': (gt3rs.roda(1), (0, 0, 0)), 'roda_belakang': (gt3rs.roda(0), (0, 0, 0)), 'kaliper_depan': ({'kaliper': [gt3rs.kaliper(1)]}, (0, 0, 0)), 'kaliper_belakang': ({'kaliper': [gt3rs.kaliper(0)]}, (0, 0, 0))}
+WARNA.update(oranye2=(.72, .16, .01), titanium=(.42, .37, .32), piano=(.006, .006, .007)); WARNA.update(M.WARNA)
+GRUP = {'spion': 'spion', 'spionluar': 'spionluar', **{k: 'polos' for k in ('hitam', 'gelap', 'abu', 'jahit', 'kuning', 'sabuk', 'oranye', 'merah2', 'ban', 'kaliper')}, **{k: 'kilap' for k in ('krom', 'velg', 'cakram')}, 'gauge': 'gauge', 'oranye2': 'polos', 'titanium': 'kilap'}; GRUP.update(M.GRUP)
+B, K = M.rakit_mobil(.013); print('rakit', round(time.time() - t0, 1), flush=True)
+N = {'bodi': (B, (0, 0, 0)), 'kabin': (M.rakit_kabin(), (0, 0, 0)), 'setir': (M.setir(), (0, 0, 0)), 'roda_depan': (M.roda(1), (0, 0, 0)), 'roda_belakang': (M.roda(0), (0, 0, 0)), 'kaliper_depan': ({'kaliper': [M.kaliper(1)]}, (0, 0, 0)), 'kaliper_belakang': ({'kaliper': [M.kaliper(0)]}, (0, 0, 0))}
 KUNCI = {'cat', 'karbon', 'kaca', 'hitam', 'krom', 'mika', 'abu', 'drl'}; tmp = tempfile.mkdtemp(); jobs = []; P = []
 def las(v, f, n, u): # gabungkan titik kembar
     k = np.round(np.hstack([v / 1e-4, n * 40, u * 2000])).astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); f = inv.reshape(-1)[f]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; return v[i], f, n[i], u[i]
@@ -17,7 +18,7 @@ for node, (D, _) in N.items():
             i = len(P); err = (0 if k in ('stiker', 'gauge', 'layar', 'spion', 'spionluar', 'jahit') else .0009 if node == 'bodi' else .0006) if lod == 0 else .012 if node == 'bodi' else .006; P.append((node + ('_jauh' if lod else ''), k, v, f, n, u)); jobs.append(dict(id=i, err=err, kunci=lod == 0 and k in KUNCI and node == 'bodi'))
             v.astype('f4').tofile(f'{tmp}/{i}.v'); np.hstack([n, u * .05]).astype('f4').tofile(f'{tmp}/{i}.a'); f.astype('u4').tofile(f'{tmp}/{i}.f')
 json.dump(jobs, open(tmp + '/masuk.json', 'w')); print(subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sederhana.mjs'), tmp], capture_output=True, text=True, check=True).stdout.strip(), flush=True)
-s = studio.fresh(); s.world = bpy.data.worlds.new('w'); s.world.light_settings.distance = .35; bah = tekstur.bahan(); MT = lambda g: bah.get(g) or bpy.data.materials.get(g) or studio.mat(g, (1, 1, 1)); gab = {}
+s = studio.fresh(); s.world = bpy.data.worlds.new('w'); s.world.light_settings.distance = .35; bah = tekstur.bahan(M); MT = lambda g: bah.get(g) or bpy.data.materials.get(g) or studio.mat(g, (1, 1, 1)); gab = {}
 for i, (node, k, v, f, n, u) in enumerate(P):
     o = np.fromfile(f'{tmp}/{i}.o', 'u4').reshape(-1, 3)
     if not len(o): continue
@@ -28,7 +29,7 @@ for (node, g), L in gab.items():
 # AO: roda dan setir dibake di tempatnya sendiri; bodi+kabin bersama
 def bake(kel, tampak):
     for (nd, g), (o, c) in OB.items(): o.hide_render = nd not in tampak or g in ('kaca', 'mika', 'stiker')
-    s.cycles.samples = 24; bpy.ops.object.select_all(action='DESELECT'); a = [o for (nd, g), (o, c) in OB.items() if nd in kel and g in ('cat', 'karbon', 'polos', 'kilap', 'alkantara', 'kulit')]
+    s.cycles.samples = 24; bpy.ops.object.select_all(action='DESELECT'); a = [o for (nd, g), (o, c) in OB.items() if nd in kel and g in ('cat', 'karbon', 'polos', 'kilap', 'alkantara', 'kulit', 'piano')]
     for o in a: at = o.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = at; o.select_set(True); bpy.context.view_layer.objects.active = o
     bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
 bake(('bodi',), ('bodi',)); 
@@ -37,7 +38,7 @@ def bake_langit():
     w = s.world; w.use_nodes = True; t = w.node_tree; g, sp, mr = t.nodes.new('ShaderNodeTexCoord'), t.nodes.new('ShaderNodeSeparateXYZ'), t.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -.15; mr.inputs[2].default_value = .55; mr.inputs[3].default_value = .16; mr.inputs[4].default_value = 1.15; t.links.new(g.outputs['Generated'], sp.inputs[0]); t.links.new(sp.outputs[2], mr.inputs[0]); t.links.new(mr.outputs[0], t.nodes['Background'].inputs[1]); t.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1)
     for (nd, g), (o, c) in OB.items():
         o.hide_render = nd not in ('bodi', 'kabin', 'setir') or g in ('kaca', 'mika', 'stiker', 'layar', 'gauge')
-        if nd == 'setir': o.location = (kabin.X, -.185, .808); o.rotation_euler = (.36, 0, 0)
+        if nd == 'setir': o.location = (M.SETIR[0], -M.SETIR[2], M.SETIR[1]); o.rotation_euler = (M.SETIR[3], 0, 0)
     for g in {g for _, g in OB}:
         b = MT(g).node_tree.nodes['Principled BSDF'].inputs['Base Color']; [MT(g).node_tree.links.remove(l) for l in list(b.links) if g not in ('layar', 'gauge', 'stiker', 'karbon')]; b.default_value = (.32, .32, .33, 1)
     s.cycles.samples = 40; s.cycles.max_bounces = 3; s.render.bake.use_pass_color = False; bpy.ops.object.select_all(action='DESELECT')

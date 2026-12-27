@@ -8,6 +8,7 @@ def kaca_spion(a=.098, b=.052, z=-.0835, n=40):
     t = np.arange(n) / n * 2 * np.pi; c, s = np.cos(t), np.sin(t); x, y = a * np.sign(c) * np.abs(c) ** .77, b * np.sign(s) * np.abs(s) ** .77; y = y * (1 - .22 * x / .118) + .004
     v = np.vstack([[0, .004, z], np.stack([x, y, np.full(n, z)], 1)]); q = np.arange(n); return v, np.stack([np.zeros(n, int), (q + 1) % n + 1, q + 1], 1), np.tile([0, 0, -1.], (n + 1, 1)), np.stack([.5 - v[:, 0] / a * .36, .5 + v[:, 1] / b * .5], 1)
 def rakit_mobil(h=.013):
+    bodi.pakai(bodi.field_gt3rs, (1.02, .08, 1.38, -2.36, 2.34))
     B = defaultdict(list); add = lambda k, *m: B[k].extend(m)
     v, f, n = bodi.mesh(h); keep = v[f].mean(1)[:, 0] > -h * .6; f = f[keep]; K = Kulit(v, f, n)
     K.potong('buang', lambda p: p[:, 0] - 1e-3 * .5, lambda c, m: c[:, 0] < h * 2); on = np.abs(K.v[:, 0]) < 1.5e-3; K.v[on, 0] = 0

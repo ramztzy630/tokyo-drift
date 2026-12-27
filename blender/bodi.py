@@ -1,4 +1,4 @@
-"""Permukaan dasar bodi 911 GT3 RS dari ukuran foto. Sumbu: x samping (setengah mobil, x>=0), y atas, z depan; z=0 tengah wheelbase; meter."""
+"""Mesin permukaan (medan implisit) + medan bawaan 911 GT3 RS dari ukuran foto. Sumbu: x samping (setengah mobil, x>=0), y atas, z depan; z=0 tengah wheelbase; meter."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d, gaussian_filter
@@ -42,7 +42,7 @@ def side(z, y):
         r = np.hypot(z - c, y - (.35 if c > 0 else .367)); w = w + .010 * bump(r, R + .012, .030)
     return w
 
-def field(x, y, z):
+def field_gt3rs(x, y, z):
     ny = lambda f, a, b: f / np.sqrt(1 + a * a + b * b)
     d = 1e-3
     cx = CROWNX(z)
@@ -65,9 +65,14 @@ def field(x, y, z):
     body = smax(body, tail, .030)
     return smax(body, FLOOR(z) - y, .02)
 
+field = field_gt3rs; KOTAK = (1.02, .08, 1.38, -2.36, 2.34)     # x maks, y0, y1, z0, z1
+def pakai(medan, kotak):
+    """Pasang medan implisit mobil lain: medan(x>=0, y, z) -> jarak bertanda kira-kira meter (negatif = di dalam)."""
+    global field, KOTAK; field, KOTAK = medan, kotak
+
 def mesh(h=.012):
     from skimage.measure import marching_cubes
-    x = np.arange(-2 * h, 1.02, h); y = np.arange(.08, 1.38, h); z = np.arange(-2.36, 2.34, h)
+    xm, y0, y1, z0, z1 = KOTAK; x = np.arange(-2 * h, xm, h); y = np.arange(y0, y1, h); z = np.arange(z0, z1, h)
     X, Y, Z = np.meshgrid(x, y, z, indexing='ij'); F = field(np.abs(X), Y, Z)
     v, f, _, _ = marching_cubes(F, 0); v = v * h + np.array([x[0], y[0], z[0]])
     for _ in range(3):                                   # tarik titik tepat ke permukaan
