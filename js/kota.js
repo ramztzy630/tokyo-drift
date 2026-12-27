@@ -13,6 +13,7 @@ let bersama = null; // tekstur dipakai semua peta, cukup dimuat sekali
 export function muatFasad() { const D = { ulang: true }, N = { ulang: true, srgb: false, aniso: 2 }; return bersama ||= Promise.all([ktx2('fasad-dasar', D), ktx2('fasad-nyala', N), ktx2('toko-dasar', D), ktx2('toko-nyala', { ...N, aniso: 4 }), ktx2('fasad-relief', N), ktx2('toko-relief', N), ktx2('papan')]).then(([a, b, c, d, e, f, p]) => ({ a, b, c, d, e, f, p, n: texNoda() })).catch(e => { bersama = null; throw e; }); }
 
 // ---------- shader ----------
+export const RELIEF = { value: 90 }; // jarak relief dinding memudar habis; petak yang lebih jauh digambar dengan bahan ringan
 export const KABUT = { warna: new THREE.Color(.040, .036, .056), fd: { value: .0042 } };
 // Bahan kota menulis cahaya HDR mentah; ACES, bloom, dan warna akhir ada di lapis.js
 export const LANGIT = { value: null };                 // kubus kecil dari HDRI: pantulan kaca, genangan, air
@@ -36,11 +37,11 @@ const petaKosong = () => ({ L: titik1(84, 84, 84), M: titik1(0, 255, 255), b: [-
 const CAHAYA = `uniform sampler2D L,M;uniform vec4 b;vec3 jalanan(vec2 q,float y){vec3 l=textureLod(L,q,2.).rgb;l*=l*4.;return (l*.62/(1.+pow(y/7.5,1.6))+vec3(.075,.070,.095)*(1.-.45*min(1.,y/60.))+vec3(.10,.055,.05)*exp(-y/26.))*.6*nl;}
 `;
 /** Fasad. cermin = versi buram & murah untuk pantulan aspal; toko = lantai dasar; peta = {L: cahaya, M: bayangan, b: batas} */
-export function matFasad(T, { toko = false, cermin = false, peta = petaKosong() } = {}) {
-  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uk(), ...uPeta(peta), lt: WAKTU.lt, A: { value: toko ? T.c : T.a }, N: { value: toko ? T.d : T.b }, R: { value: toko ? T.f : T.e }, D: { value: T.n }, EQ: LANGIT }, defines: { ...(toko && { TOKO: 1 }), ...(cermin ? { CERMIN: 1 } : { RELIEF: 1 }), UK: toko ? 'vec2(9.6,4.2)' : 'vec2(12.8,13.6)' },
+export function matFasad(T, { toko = false, cermin = false, jauh = false, peta = petaKosong() } = {}) {
+  return new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uk(), ...uPeta(peta), lt: WAKTU.lt, rj: RELIEF, A: { value: toko ? T.c : T.a }, N: { value: toko ? T.d : T.b }, R: { value: toko ? T.f : T.e }, D: { value: T.n }, EQ: LANGIT }, defines: { ...(toko && { TOKO: 1 }), ...(cermin ? { CERMIN: 1 } : jauh ? {} : { RELIEF: 1 }), UK: toko ? 'vec2(9.6,4.2)' : 'vec2(12.8,13.6)' },
     vertexShader: `uniform float nl;` + CAHAYA + `in vec2 u;in vec4 n;in vec4 c;out vec2 vU;flat out float vL;flat out float vS;out vec3 vC;out vec3 vP;flat out vec3 vN;out vec4 vJ;
 void main(){vU=u/128.;vL=n.w;vS=floor(c.w*255.+.5);vC=c.rgb*c.rgb*1.6;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=n.xyz/127.;float y=abs(w.y);vec2 q=(w.xz+vN.xz*1.7-b.xy)/b.zw;vJ=vec4(jalanan(q,y),mix(textureLod(M,q,2.).b,1.,smoothstep(3.,34.,y)));gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: UM + `precision highp sampler2DArray;uniform sampler2DArray A,N,R;uniform sampler2D D,M;uniform samplerCube EQ;uniform vec4 b;uniform float lt;in vec2 vU;flat in float vL;flat in float vS;in vec3 vC;in vec3 vP;flat in vec3 vN;in vec4 vJ;out vec4 o;
+    fragmentShader: UM + `precision highp sampler2DArray;uniform sampler2DArray A,N,R;uniform sampler2D D,M;uniform samplerCube EQ;uniform vec4 b;uniform float lt,rj;in vec2 vU;flat in float vL;flat in float vS;in vec3 vC;in vec3 vP;flat in vec3 vN;in vec4 vJ;out vec4 o;
 float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 // matahari: tinggi bayangan dipanggang per titik tanah, jadi dinding dapat garis bayangan tanpa shadow map
 float sinar(){vec2 q=(vP.xz+vN.xz*1.3-b.xy)/b.zw;float h=textureLod(M,q,0.).r;h*=h*130.;float y=abs(vP.y);vec2 e=abs(q-.5);h=mix(h,14.,step(.497,max(e.x,e.y)));return smoothstep(-1.3,1.3,y-h);}
@@ -52,8 +53,8 @@ void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec3 k,Nw=vN,T=vec3(
 #endif
  vec2 gs=vec2(dot(V,T),V.y)/(UK*dn);
 #ifdef RELIEF
- float dekat=1.-smoothstep(55.,110.,d);vec4 no=texture(D,vec2(dot(vP,T),y)*.085);
- if(!polos){float h=clamp(.75-texture(R,q,2.5).b,-.2,.5)*.95;q.xy+=gs*h*dekat;vec3 rl=texture(R,q).rgb;vec2 e=(rl.xy*2.-1.)*1.15*(1.-.6*smoothstep(60.,160.,d));Nw=normalize(T*e.x+vec3(0.,e.y,0.)+vN*sqrt(max(.05,1.-dot(e,e))));ao=1.-.42*clamp((.75-rl.b)*1.5,0.,1.);}
+ float dekat=1.-smoothstep(rj*.5,rj,d);vec4 no=texture(D,vec2(dot(vP,T),y)*.085);
+ if(!polos){float h=clamp(.75-texture(R,q,2.5).b,-.2,.5)*.95;q.xy+=gs*h*dekat;vec3 rl=texture(R,q).rgb;vec2 e=(rl.xy*2.-1.)*1.15*dekat;Nw=normalize(T*e.x+vec3(0.,e.y,0.)+vN*sqrt(max(.05,1.-dot(e,e))));ao=1.-.42*dekat*clamp((.75-rl.b)*1.5,0.,1.);}
  else{vec2 e=(texture(D,vec2(dot(vP,T),y)*.45).rg-.5)*.35*dekat;Nw=normalize(vN+T*e.x+vec3(0.,e.y,0.));}
 #endif
  vec4 a=polos?vec4(.42,.42,.42,0.):
@@ -63,7 +64,9 @@ void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec3 k,Nw=vN,T=vec3(
  texture(A,q);
 #endif
 #ifdef RELIEF
- a.rgb*=mix(1.,(.70+.36*no.g)*(.80+.34*no.b),(1.-a.a)*(polos?1.:.75));
+ a.rgb*=mix(1.,mix(.86,(.70+.36*no.g)*(.80+.34*no.b),dekat),(1.-a.a)*(polos?1.:.75));
+#else
+ a.rgb*=mix(1.,.86,(1.-a.a)*(polos?1.:.75));
 #endif
  vec3 cahaya=vJ.rgb*(.42+.82*max(0.,dot(Nw,normalize(vN+vec3(0.,y<4.6?.55:-.65,0.)))));
  float mt=0.;if(senja>.5){cahaya+=mix(kh,kz,Nw.y*.5+.5)*vJ.w*ao;if(dot(vN,S)>0.){mt=sinar();cahaya+=sc*max(0.,dot(Nw,S))*mt*mix(1.,ao,.5);}}
@@ -91,8 +94,8 @@ void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec3 k,Nw=vN,T=vec3(
  k+=g*ne*mix((on*(.75+1.3*fract(hh*13.7))+.03)*wr,vec3(1.),tetap)*(tetap>.5?.62:.95);
 #endif
 #ifndef CERMIN
- vec3 r=reflect(V,Nw);float f=.06+.6*pow(1.-abs(dot(V,Nw)),4.);float bl=fract(sin(floor(r.x*9.+vS)*12.9+floor(r.z*9.)*78.2)*43758.5);vec3 kota=mix(vec3(.30,.17,.12)*nl,kh*.45,senja)*(.65+.7*bl);vec3 lg=textureLod(EQ,r,1.5).rgb;k+=a.a*f*mix(kota,lg*mix(1.6,1.25,senja),smoothstep(-.05,.34,r.y));
- if(senja>.5){float ks=pow(max(0.,dot(r,S)),90.);k+=sc*ks*a.a*(.35+1.8*mt)+sc*.05*(1.-a.a)*pow(max(0.,dot(r,S)),8.)*mt;}
+ if(a.a>.03||senja>.5&&mt>.02){vec3 r=reflect(V,Nw);float f=.06+.6*pow(1.-abs(dot(V,Nw)),4.);float bl=fract(sin(floor(r.x*9.+vS)*12.9+floor(r.z*9.)*78.2)*43758.5);vec3 kota=mix(vec3(.30,.17,.12)*nl,kh*.45,senja)*(.65+.7*bl);if(a.a>.03){vec3 lg=textureLod(EQ,r,1.5).rgb;k+=a.a*f*mix(kota,lg*mix(1.6,1.25,senja),smoothstep(-.05,.34,r.y));}
+ if(senja>.5){float ks=pow(max(0.,dot(r,S)),90.);k+=sc*ks*a.a*(.35+1.8*mt)+sc*.05*(1.-a.a)*pow(max(0.,dot(r,S)),8.)*mt;}}
 #endif
  }
 #ifdef CERMIN
@@ -141,9 +144,9 @@ export const matTanah = (peta, o) => new THREE.ShaderMaterial({ glslVersion: THR
   uniforms: { ...uk(), ...uPeta(peta), EQ: LANGIT, T: { value: o.tex || null }, w: { value: new THREE.Color(...(o.warna || [1, 1, 1])) }, basah: { value: 1 } }, defines: { [o.jenis]: 1, SK: (1 / (o.sk || 6)).toFixed(5) },
   vertexShader: `out vec3 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader: UM + `uniform sampler2D L,M,T;uniform samplerCube EQ;uniform vec3 w;uniform vec4 b;uniform float basah;in vec3 vP;out vec4 o;
-void main(){vec3 V=vP-cameraPosition;float d=length(V);vec2 q=(vP.xz-b.xy)/b.zw;vec3 l=texture(L,q).rgb;l=l*l*1.55*nl;float a=1.,mt=0.;vec3 k;if(senja>.5){vec4 m=textureLod(M,q,0.);mt=m.g;l+=mix(kz,kh,.35)*m.b*1.15+sc*S.y*2.1*mt;}
+void main(){vec3 V=vP-cameraPosition;float d=length(V);vec2 q=(vP.xz-b.xy)/b.zw;vec3 l=textureLod(L,q,0.).rgb;l=l*l*1.55*nl;float a=1.,mt=0.;vec3 k;if(senja>.5){vec4 m=textureLod(M,q,0.);mt=m.g;l+=mix(kz,kh,.35)*m.b*1.15+sc*S.y*2.1*mt;}
 #ifdef ASPAL
- vec4 t=texture(T,vP.xz*SK);float tm=texture(T,vP.zx*SK*.113+.3).a;float air=basah*smoothstep(.62,1.05,1.-min(t.a,1.)+(1.-tm)*.75);float c=max(.0,-V.y/d);float F=pow(1.-c,4.);
+ vec4 t=texture(T,vP.xz*SK);float tm=textureLod(T,vP.zx*SK*.113+.3,2.).a;float air=basah*smoothstep(.62,1.05,1.-min(t.a,1.)+(1.-tm)*.75);float c=max(.0,-V.y/d);float F=pow(1.-c,4.);
  k=t.rgb*t.rgb*mix(2.6,2.0,basah)*l;a=mix(1.,mix(.94,.66,air)-F*mix(.16,.40,air),basah);k+=basah*(1.-t.a)*.02*l;if(basah>.5){vec3 r=vec3(V.x,-V.y,V.z)/d;k+=textureLod(EQ,r,2.).rgb*F*mix(.10,.42,air)*smoothstep(.0,.35,r.y+.12)*mix(.55,.75,senja);}if(senja>.5){vec3 r=vec3(V.x,-V.y,V.z)/d;float g=max(0.,dot(r,S));k+=sc*(pow(g,36.)*.55*(.3+t.r)+pow(g,260.)*2.2*air)*mt*(.25+.75*basah);}
 #endif
 #ifdef UBIN
@@ -156,11 +159,17 @@ void main(){vec3 V=vP-cameraPosition;float d=length(V);vec2 q=(vP.xz-b.xy)/b.zw;
 
 // tekstur tanah dibuat di tempat: tidak menambah unduhan
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const kanvas = (w, h, f, srgb) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.premultiplyAlpha = false; return t; };
+const kanvas = (w, h, f, srgb) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.premultiplyAlpha = false; return t; };
 export function texAspal() {
   const N = 512, G = 64, n = Array.from({ length: 3 }, () => Float32Array.from({ length: G * G }, rnd)), v = (k, x, y, g) => { x = x / N * g; y = y / N * g; const i = x | 0, j = y | 0, u = x - i, w = y - j, s = u * u * (3 - 2 * u), r = w * w * (3 - 2 * w), a = (p, q) => n[k][(p % g) + (q % g) * g]; return (a(i, j) * (1 - s) + a(i + 1, j) * s) * (1 - r) + (a(i, j + 1) * (1 - s) + a(i + 1, j + 1) * s) * r; }, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, b = rnd(), m = v(0, x, y, 4) * .55 + v(1, x, y, 9) * .3 + v(2, x, y, 21) * .15, c = 78 + (m - .5) * 26 + (b - .5) * 34 + (b > .982 ? 46 : 0) - (b < .03 ? 24 : 0); px[i] = c; px[i + 1] = c * 1.005; px[i + 2] = c * 1.03; px[i + 3] = 255 * Math.min(1, Math.max(0, m * 1.05)); }
-  const t = new THREE.DataTexture(px, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(px, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 3; t.needsUpdate = true; return t;
+}
+/** Riak air berubin: jumlah gelombang berarah -> kemiringan (R,G) */
+export function texAir() {
+  const N = 128, X = new Float32Array(N * N), Z = new Float32Array(N * N); for (let w = 0; w < 34; w++) { const k = 2 + 22 * (w / 34) ** 1.5, a = .6 + (rnd() - .5) * 2.3, u = Math.round(Math.cos(a) * k), v = Math.round(Math.sin(a) * k); if (!u && !v) continue; const m = Math.hypot(u, v), h = m ** -.35, f = rnd() * 6.283; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const s = Math.cos((u * x + v * y) / N * 6.2832 + f) * h; X[y * N + x] += s * u / m; Z[y * N + x] += s * v / m; } }
+  let r = 0; for (let i = 0; i < N * N; i++) r += X[i] ** 2 + Z[i] ** 2; r = 1 / Math.sqrt(r / N / N) * 42; const px = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { px[i * 4] = Math.max(0, Math.min(255, 127.5 + X[i] * r)); px[i * 4 + 1] = Math.max(0, Math.min(255, 127.5 + Z[i] * r)); px[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(px, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 // noda dinding: R butir, G belang besar, B lelehan air tegak
 function texNoda() {
@@ -196,12 +205,12 @@ export async function bangunKota(zona, geser = [0, 0]) {
   const H = K.h, ambil = n => { const [o, c, t] = H.buf[n]; return new TIPE[t](K.d, K.o + o, c); }, bt = H.batas, W = bt[2] - bt[0], D = bt[3] - bt[1], peta = { L: lm, M: sj, b: [bt[0] + geser[0], bt[1] + geser[1], bt[2] + geser[0], bt[3] + geser[1]] };
   const mirror = new THREE.Group(); mirror.scale.y = -1; scene.add(mirror);
   // --- gedung, toko, papan: satu draw call per bahan ---
-  const rk = Array.from({ length: 12 }, (_, i) => new THREE.Vector4(...H.rek[i])), mats = { kota: [matFasad(T, { peta }), matFasad(T, { cermin: true, peta })], toko: [matFasad(T, { toko: true, peta }), matFasad(T, { toko: true, cermin: true, peta })], papan: [matPapan(T.p, rk), matPapan(T.p, rk, true)] }, jaring = [];
+  const rk = Array.from({ length: 12 }, (_, i) => new THREE.Vector4(...H.rek[i])), mats = { kota: [matFasad(T, { peta }), matFasad(T, { cermin: true, peta }), matFasad(T, { jauh: true, peta })], toko: [matFasad(T, { toko: true, peta }), matFasad(T, { toko: true, cermin: true, peta }), matFasad(T, { toko: true, jauh: true, peta })], papan: [matPapan(T.p, rk), matPapan(T.p, rk, true)] }, jaring = [];
   for (const m of ['kota', 'toko', 'papan']) {
     const pos = ambil(m + '_p'), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('u', new THREE.BufferAttribute(ambil(m + '_u'), 2, m === 'papan')); g.setAttribute('n', new THREE.BufferAttribute(ambil(m + '_n'), 4)); g.setAttribute('c', new THREE.BufferAttribute(ambil(m + '_c'), 4, true)); g.setIndex(indeksKotak(H.m[m].nq));
-    const grup = kotakGrup(pos, H.m[m].grup, .02), mk = i => { const o = new Banyak(g, mats[m][i], grup.length); o.scale.setScalar(.02); o.updateMatrix(); return o; }, a = mk(0), c = mk(1); scene.add(a); mirror.add(c); jaring.push({ m, a, c, grup }); }
+    const grup = kotakGrup(pos, H.m[m].grup, .02), mk = i => { const o = new Banyak(g, mats[m][i], grup.length); o.scale.setScalar(.02); o.updateMatrix(); return o; }, a = mk(0), c = mk(1), f = mats[m][2] ? mk(2) : null; scene.add(a); mirror.add(c); if (f) { f.renderOrder = .1; scene.add(f); } jaring.push({ m, a, c, f, grup }); }
   // --- tanah ---
-  const aspal = texAspal(), ubin = texUbin(), tanah = (n, m, r) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(ambil(n + '_p'), 3)); g.setIndex(new THREE.BufferAttribute(ambil(n + '_i'), 1)); const o = new THREE.Mesh(g, m); o.scale.set(.02, .001, .02); o.renderOrder = r; o.frustumCulled = false; scene.add(o); return o; };
+  const aspal = texAspal(), ubin = texUbin(), lantai = {}, tanah = (n, m, r) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(ambil(n + '_p'), 3)); g.setIndex(new THREE.BufferAttribute(ambil(n + '_i'), 1)); const o = new THREE.Mesh(g, m); o.scale.set(.02, .001, .02); o.renderOrder = r; o.frustumCulled = false; scene.add(o); return lantai[n] = o; };
   const mAsp = matTanah(peta, { jenis: 'ASPAL', tex: aspal, sk: 5.2, tembus: true, tulis: true }), mUbin = (tex, sk, warna) => matTanah(peta, { jenis: 'UBIN', tex, sk, warna });
   if (H.buf.darat_p) { tanah('darat', mAsp, 1); tanah('rumput', mUbin(texRumput(), 4.2, [1.1, 1.1, 1.1]), 0); tanah('pasir', mUbin(aspal, 3.1, [3.9, 3.2, 2.35]), 0); tanah('tembok', mUbin(aspal, 2.4, [2.6, 2.5, 2.4]), 0); } else { const o = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate((bt[0] + bt[2]) / 2, 0, (bt[1] + bt[3]) / 2), mAsp); o.renderOrder = 1; scene.add(o); }
   tanah('trotoar', matTanah(peta, { jenis: 'UBIN', tex: ubin, sk: 2.4, warna: [1.5, 1.45, 1.4] }), 0); tanah('kerb', matTanah(peta, { jenis: 'UBIN', tex: ubin, sk: 9, warna: [1.9, 1.88, 1.82] }), 0); tanah('ubin', matTanah(peta, { jenis: 'CAT', tex: aspal, warna: [.55, .36, .03] }), 0);
@@ -229,18 +238,20 @@ export async function bangunKota(zona, geser = [0, 0]) {
   /** cam: kamera dunia; fr: kerucut dunia; wet: pantulan aspal aktif di zona ini */
   const update = (cam, fr, dt, wet) => {
     const px = cam.position.x - gz.x, pz = cam.position.z - gz.z; mats.papan[0].uniforms.t.value = mats.papan[1].uniforms.t.value = (mats.papan[0].uniforms.t.value + dt) % 990; kereta(dt); mirror.visible = wet; if (roda) { sudut += dt * .06; roda.L.forEach((q, i) => m4.makeRotationZ(sudut).multiply(mS.makeScale(roda.s, roda.s, roda.s)).setPosition(q[0], q[1], q[2]).toArray(roda.M, i * 16)); }
-    if (Math.hypot(px - lx, pz - lz) > 3) { lx = px; lz = pz; tampak.fill(0); for (let i = 0; i < LH.length; i++) dl[i] = (LH[i][0] - px) ** 2 + (LH[i][1] - pz) ** 2; let awal = 1; for (let k = 0; k < (hm ? 3 : 5); k++) { let b = -1, bd = 1e12; for (let i = 0; i < dl.length; i++) if (dl[i] < bd) { bd = dl[i]; b = i; } if (b < 0) break; if (k < 2) awal = bd; else if (bd > 480 && bd > awal * 1.6) break; dl[b] = 1e13; for (const g of LH[b][2]) tampak[g] = 1; } }
-    for (const j of jaring) { const jauh = j.m === 'kota' ? 1e9 : j.m === 'toko' ? 260 : 420; j.a.mulai(); j.c.mulai(); for (const g of j.grup) { g.d = Math.hypot(g.cx - px, g.cz - pz) - g.r; if (!tampak[g.id] || g.d > jauh) continue; kotak.copy(g.box).translate(gz); if (fr.intersectsBox(kotak)) j.a.tambah(g); if (wet && g.id !== 0 && g.d < (hm ? 45 : 75) && (!hm || j.m === 'papan')) { kotak.min.y = -kotak.max.y; kotak.max.y = 0; if (fr.intersectsBox(kotak)) j.c.tambah(g); } } j.a.selesai(); j.c.selesai(); }
+    if (Math.hypot(px - lx, pz - lz) > 3) { lx = px; lz = pz; tampak.fill(0); for (let i = 0; i < LH.length; i++) dl[i] = (LH[i][0] - px) ** 2 + (LH[i][1] - pz) ** 2; let awal = 1; for (let k = 0; k < (hm ? 3 : 5); k++) { let b = -1, bd = 1e12; for (let i = 0; i < dl.length; i++) if (dl[i] < bd) { bd = dl[i]; b = i; } if (b < 0) break; if (k < 2) awal = bd; else if (bd > 480 && bd > awal * 1.6) break; dl[b] = 1e13; for (const g of LH[b][2]) tampak[g] = 1; } for (const j of jaring) j.grup.sort((a, b) => a.d - b.d); } // depan dulu: yang tertutup tidak ikut dihitung GPU
+    for (const j of jaring) { const jauh = j.m === 'kota' ? 1e9 : j.m === 'toko' ? 260 : 420; j.a.mulai(); j.c.mulai(); j.f?.mulai(); for (const g of j.grup) { g.d = Math.hypot(g.cx - px, g.cz - pz) - g.r; if (!tampak[g.id] || g.d > jauh) continue; kotak.copy(g.box).translate(gz); if (fr.intersectsBox(kotak)) (j.f && g.d > RELIEF.value ? j.f : j.a).tambah(g); if (wet && g.id !== 0 && g.d < (hm ? 45 : 75) && (!hm || j.m === 'papan')) { kotak.min.y = -kotak.max.y; kotak.max.y = 0; if (fr.intersectsBox(kotak)) j.c.tambah(g); } } j.a.selesai(); j.c.selesai(); j.f?.selesai(); }
     // perabot bergiliran: sepertiga jenis per bingkai, jadi kerjanya rata
     const semua = dt === 0; urut = (urut + 1) % 3; for (let q = 0; q < perabot.length; q++) { if (!semua && q % 3 !== urut) continue; const o = perabot[q]; let n = 0; const A = o.im.instanceMatrix.array, L = o.L, lim = hm && !o.jauh ? o.d2 * .3 : o.d2; for (let i = 0; i < L.length; i++) { const e = L[i], dx = e[0] - px, dz = e[2] - pz; if (dx * dx + dz * dz > lim) continue; bola.center.set(e[0] + gz.x, e[1] + 2, e[2] + gz.z); bola.radius = o.r + 4; if (!fr.intersectsSphere(bola)) continue; const k = i * 16, h = n++ * 16; for (let t = 0; t < 16; t++) A[h + t] = o.M[k + t]; } o.im.count = n; o.im.visible = n > 0; if (o.c) { o.c.count = n; o.c.visible = wet && n > 0 && !hm; } if (n) { const at = o.im.instanceMatrix; at.clearUpdateRanges(); at.addUpdateRange(0, n * 16); at.needsUpdate = true; } }
   };
   const ruang = (x, z) => H.tiang.some(t => Math.hypot(t[0] - x + gz.x, t[1] - z + gz.z) < 17) || rel.some(t => Math.hypot(t[0] - x + gz.x, t[1] - z + gz.z) < 11) ? 1 : 0, [sx, sz, sa] = H.mulai, lok = (x, z) => x > gz.x + bt[0] && x < gz.x + bt[2] && z > gz.z + bt[1] && z < gz.z + bt[3];
   return { zona, H, akar: scene, geser, batas: peta.b, matahari: H.matahari, kabut: H.kabut || .0042, posts, mirror, kena: lok, sdf: (x, z) => lok(x, z) ? M0.sdf(x - gz.x, z - gz.z) : -8, jalan: (x, z) => lok(x, z) ? M0.jalan(x - gz.x, z - gz.z) : -8, tinggi: (x, z, o) => M0.tinggi(x - gz.x, z - gz.z, o),
-    cahaya: (x, z, o) => { const i = iu(x - gz.x, z - gz.z), j = i + 512 * 512 * 4; o.r = (kc[i] / 255) ** 2 * 4; o.g = (kc[i + 1] / 255) ** 2 * 4; o.b = (kc[i + 2] / 255) ** 2 * 4; o.s = kc[j] / 255; o.l = kc[j + 1] / 255; }, setWet: w => { mAsp.uniforms.basah.value = +w; }, waktu: () => { pendar.opacity = WAKTU.senja.value ? .5 : 1; }, start: { x: sx + gz.x, z: sz + gz.z, yaw: sa }, update, ruang,
+    cahaya: (x, z, o) => { const i = iu(x - gz.x, z - gz.z), j = i + 512 * 512 * 4; o.r = (kc[i] / 255) ** 2 * 4; o.g = (kc[i + 1] / 255) ** 2 * 4; o.b = (kc[i + 2] / 255) ** 2 * 4; o.s = kc[j] / 255; o.l = kc[j + 1] / 255; }, setWet: w => { mAsp.uniforms.basah.value = +w; mAsp.transparent = w; } /* kering: aspal padat, tanpa pencampuran */, waktu: () => { pendar.opacity = WAKTU.senja.value ? .5 : 1; }, start: { x: sx + gz.x, z: sz + gz.z, yaw: sa }, update, ruang,
+    /** kerb & garis yang menutup ujung jalan kota dibuang di tempat tol menyambung. diTol(x, z): di atas aspal tol */
+    bukaGerbang: diTol => { for (const n of ['kerb', 'cat', 'kuning', 'trotoar']) { const o = lantai[n]; if (!o) continue; const g = o.geometry, p = g.attributes.position.array, a = g.index.array; let k = 0; for (let i = 0; i < a.length; i += 3) { const x = [0, 1, 2].map(j => p[a[i + j] * 3] * .02), z = [0, 1, 2].map(j => p[a[i + j] * 3 + 2] * .02), tepi = [0, 1, 2].every(j => Math.min(x[j] - bt[0], bt[2] - x[j], z[j] - bt[1], bt[3] - z[j]) < 1.2); if (tepi && diTol((x[0] + x[1] + x[2]) / 3 + geser[0], (z[0] + z[1] + z[2]) / 3 + geser[1])) continue; a[k++] = a[i]; a[k++] = a[i + 1]; a[k++] = a[i + 2]; } g.setDrawRange(0, k); o.userData.buang = a.length - k; g.index.needsUpdate = true; } },
     /** relief shader hanya dimatikan dari menu (perlu kompilasi ulang); penghematan otomatis saat menyetir cukup memperpendek jarak */
-    hemat: (v, polos) => { hm = v; lx = 1e9; if (polos !== undefined) for (const m of [mats.kota[0], mats.toko[0]]) if (!!m.defines.RELIEF === polos) { if (polos) delete m.defines.RELIEF; else m.defines.RELIEF = 1; m.needsUpdate = true; } },
+    hemat: (v, polos) => { hm = v; lx = 1e9; RELIEF.value = v ? 45 : 90; if (polos !== undefined) for (const m of [mats.kota[0], mats.toko[0]]) if (!!m.defines.RELIEF === polos) { if (polos) delete m.defines.RELIEF; else m.defines.RELIEF = 1; m.needsUpdate = true; } },
     /** semua dipaksa tampil sekali saat memuat: shader terkompilasi & data terunggah sebelum mobil jalan */
-    hangat: () => { mirror.visible = true; for (const j of jaring) for (const o of [j.a, j.c]) { o.mulai(); for (const g of j.grup) o.tambah(g); o.selesai(); } for (const o of perabot) { o.im.instanceMatrix.array.set(o.M); o.im.instanceMatrix.needsUpdate = true; o.im.count = 1; o.im.visible = true; if (o.c) { o.c.count = 1; o.c.visible = true; } } lx = 1e9; } };
+    hangat: () => { mirror.visible = true; for (const j of jaring) for (const o of [j.a, j.c, j.f]) if (o) { o.mulai(); for (const g of j.grup) o.tambah(g); o.selesai(); } for (const o of perabot) { o.im.instanceMatrix.array.set(o.M); o.im.instanceMatrix.needsUpdate = true; o.im.count = 1; o.im.visible = true; if (o.c) { o.c.count = 1; o.c.visible = true; } } lx = 1e9; } };
 }
 const JARAK = { lampu: 175, tianglistrik: 150, lampurendah: 130, sinyal: 170, beton: 240, pagar: 95, pohon: 125, vending: 72, kotak: 80, ac: 70, tandon: 140, antena: 170, ruangatap: 170, rangka: 170, taksi: 130, van: 130, yanagi: 110, nobori: 80, papana: 55, sepeda: 40, pot: 52, sampah: 45, tangga: 72, tenda: 95, tendahijau: 95, jamkota: 500, menara: 4000, palem: 130, bianglala: 900, bianglalakaki: 900, bolatv: 900, perahu: 420 }, PANTUL = new Set(['menara', 'bianglala', 'bolatv', 'nobori', 'lampu', 'sinyal', 'vending', 'taksi', 'van', 'lampurendah']), DUA = new Set(['pohon', 'yanagi', 'palem']), BESAR = { menara: 400, bianglala: 70, bianglalakaki: 70, bolatv: 50, palem: 8, tangga: 16, lampu: 8, yanagi: 8, pohon: 8, rangka: 8, tianglistrik: 8 }, TIANG = { lampu: .14, lampurendah: .14, sinyal: .14, tianglistrik: .18, pohon: .2, yanagi: .2, palem: .22 };
 function campur(a) { // warna 0..1, kanal keempat = benih mentah 0..255: pakai atribut ternormalisasi lalu dikali di shader

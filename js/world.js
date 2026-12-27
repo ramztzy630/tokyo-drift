@@ -91,7 +91,7 @@ export function buildWorld(scene, env, T, gabung = false) {   // gabung: bagian 
     ki.setMatrixAt(i, m4.compose(v3.set(c.x, c.y, c.z), q3.setFromEuler(e3.set(c.a, c.ry, 0, 'YXZ')), one)); dirty = true;
   }); if (dirty) ki.instanceMatrix.needsUpdate = true; return hit; };
 
-  const setWet = w => { groundMat.opacity = w ? .9 : 1; groundMat.needsUpdate = true; mirror.visible = true; asphalt.userData = w; waktu(); };
+  const setWet = w => { groundMat.opacity = w ? .9 : 1; groundMat.transparent = !!w; groundMat.needsUpdate = true; mirror.visible = true; asphalt.userData = w; waktu(); };
   const waktu = () => { const s = WAKTU.senja.value; groundMat.lightMapIntensity = s ? 8.5 : 5.4; groundMat.color.setRGB(...(s ? [1.05, .84, .78] : [.86, .95, 1.12])).multiplyScalar(asphalt.userData ? .86 : 1.12); };
   return { waktu, terang: () => 1, colliders, mirror, glow, coneStep, coneReset, setWet, start: { x: pts[0].x + 14, z: at(6, 0)[1], yaw: Math.atan2(pts[4].x - pts[0].x, pts[4].z - pts[0].z) } };
 }

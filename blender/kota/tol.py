@@ -25,15 +25,17 @@ for n, g in G.items(): print(n, round(g['L']), 'm, radius min', round(1 / max(1e
 
 # ---------- mesh: potongan 48 m, segi empat; warna = bahan, cahaya lampu dipanggang per titik ----------
 P_, N_, C_, E_, UV_, GR = {m: [] for m in ('jalan', 'benda', 'rambu')}, {m: [] for m in ('jalan', 'benda', 'rambu')}, {m: [] for m in ('jalan', 'benda', 'rambu')}, {m: [] for m in ('jalan', 'benda', 'rambu')}, {m: [] for m in ('jalan', 'benda', 'rambu')}, {m: [] for m in ('jalan', 'benda', 'rambu')}
+W_ = {m: [] for m in P_}   # sisi garis tipis (kawat): dilebarkan di shader supaya tidak putus-putus di kejauhan
 LAMPU = []                                              # x, y, z, r, g, b, jangkau
-def quad(m, p, col=(1, 1, 1), e=0., g=(0, 0), uv=None, n=None, ke=None):   # n: normal, ke: titik yang dihadapi; urutan titik dibalik kalau perlu supaya muka depannya benar
+def quad(m, p, col=(1, 1, 1), e=0., g=(0, 0), uv=None, n=None, ke=None, tipis=False):   # n: normal, ke: titik yang dihadapi; urutan titik dibalik kalau perlu supaya muka depannya benar
     p = np.asarray(p, float); ar = np.cross(p[1] - p[0], p[2] - p[0]) + np.cross(p[2] - p[0], p[3] - p[0]); h = ar @ (np.asarray(ke) - p.mean(0)) if ke is not None else ar @ np.asarray(n, float) if n is not None else 1.
     if h < 0: p = p[::-1]; uv = uv[::-1] if uv is not None else None; col = col if np.ndim(col[0]) == 0 else col[::-1]
-    k = n if n is not None else np.cross(p[1] - p[0], p[2] - p[0]) if np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) > 1e-9 else np.cross(p[2] - p[0], p[3] - p[0]); k = np.asarray(k, float); k = k / max(1e-9, np.linalg.norm(k)); P_[m].append(p); N_[m].append(np.tile(k, (4, 1))); C_[m].append(np.tile(col, (4, 1)) if np.ndim(col[0]) == 0 else np.asarray(col, float)); E_[m].append(np.full(4, e)); UV_[m].append(uv if uv is not None else np.zeros((4, 2))); GR[m].append(g)
+    k = n if n is not None else np.cross(p[1] - p[0], p[2] - p[0]) if np.linalg.norm(np.cross(p[1] - p[0], p[2] - p[0])) > 1e-9 else np.cross(p[2] - p[0], p[3] - p[0]); k = np.asarray(k, float); k = k / max(1e-9, np.linalg.norm(k)); tp = np.sign((p - p.mean(0)) @ np.array([k[2], 0, -k[0]])) if tipis else np.zeros(4); p = p - tp[:, None] * .05 * np.array([k[2], 0, -k[0]]); P_[m].append(p); N_[m].append(np.tile(k, (4, 1))); C_[m].append(np.tile(col, (4, 1)) if np.ndim(col[0]) == 0 else np.asarray(col, float)); E_[m].append(np.full(4, e)); UV_[m].append(uv if uv is not None else np.zeros((4, 2))); GR[m].append(g); W_[m].append(tp)
 def balok(c, u, v, w, hu, hv, hw, col, e=0., g=(0, 0), muka='udvwUW'):   # pusat, sumbu (satuan), setengah ukuran
     c, u, v, w = (np.asarray(k, float) for k in (c, u, v, w)); U, V, W = u * hu, v * hv, w * hw
     for a, b, d in ((U, V, W), (-U, W, V), (V, W, U), (-V, U, W), (W, U, V), (-W, V, U)): quad('benda', [c + a - b - d, c + a + b - d, c + a + b + d, c + a - b + d], col, e, g, n=a)
 KREM, BETON, GELAP, PUTIH, BAJA, ORANYE, HIJAU = (.80, .77, .68), (.52, .51, .50), (.10, .10, .11), (.92, .93, .95), (.60, .63, .66), (1., .52, .18), (.05, .75, .35)
+LENGKUNG = [(.45, 3.3), (.42, 3.85), (.22, 4.45), (-.25, 5.02), (-1.05, 5.52), (-2.2, 5.92), (-3.8, 6.2), (-6., 6.36)]   # (dari tepi aspal, tinggi)
 UP = np.array([0, 1., 0]); KOR = {z: [] for z in D['zona']}; META = []
 for gi, (n, g) in enumerate(G.items()):
     J, s, q, y, t, w, L = (g[k] for k in ('J', 's', 'q', 'y', 't', 'w', 'L')); neg = g['neg']; T3 = np.c_[t[:, 0], np.gradient(y, s), t[:, 1]]; T3 /= np.linalg.norm(T3, axis=1)[:, None]; S3 = np.c_[t[:, 1], 0 * y, -t[:, 0]]          # S3 = kiri
@@ -48,24 +50,29 @@ for gi, (n, g) in enumerate(G.items()):
                 for j, ((x0, h0), (x1, h1)) in enumerate(zip(pr, pr[1:])):
                     v = [at(a, sd * (w[a] + x0), h0), at(b, sd * (w[b] + x0), h0), at(b, sd * (w[b] + x1), h1), at(a, sd * (w[a] + x1), h1)]; quad('benda', v, col[j] if isinstance(col, list) else col, e, k, ke=at(a, 0, 2.6))
         if atap:
-            strip([(0, 0), (0, .28), (.45, .30), (.45, 1.02), (.45, 1.14), (.45, 3.3), (.30, 4.3), (-.7, 5.4), (-3.2, 6.15), (-8.6 if w[a] < 9 else -w[a], 6.4)], [(.62, .60, .55), (.5, .5, .48), KREM, (.95, .45, .08) if n == 'roppongi' else (.15, .5, .62), KREM, (.42, .41, .39), (.34, .33, .32), (.30, .29, .28), (.27, .26, .26)])
+            strip([(0, 0), (0, .28), (.45, .30), (.45, 1.02), (.45, 1.14), *LENGKUNG, (-8.6 if w[a] < 9 else -w[a], 6.4)], [(.62, .60, .55), (.5, .5, .48), KREM, (.95, .45, .08) if n == 'roppongi' else (.15, .5, .62), KREM, (.46, .45, .43), (.42, .41, .39), (.39, .38, .365), (.355, .345, .335), (.33, .32, .31), (.31, .30, .29), (.29, .28, .275), (.27, .26, .26)])
+            if (y[a] + y[b]) / 2 > -7.6:   # punggung terowongan yang masih muncul di atas tanah: atap & sisi luar
+                W2 = w[a] + 1.2; v = [at(a, -W2, 7.), at(b, -W2, 7.), at(b, W2, 7.), at(a, W2, 7.)]; quad('benda', v, (.34, .335, .33), 0, k, n=UP)
+                for sd in (1, -1): quad('benda', [at(a, sd * W2, 7.), at(b, sd * W2, 7.), at(b, sd * W2, -.6), at(a, sd * W2, -.6)], (.46, .45, .43), 0, k, ke=at(a, sd * 60, 0))
             if w[a] > 8.7: strip([(-8.6, 6.4), (-w[a], 6.4)], (.27, .26, .26)) if w[a] > 8.65 else None
         else:
             strip([(0, 0), (.04, .55), (.16, .62), (.16, 1.05), (.42, 1.05)], [(.78, .77, .74), (.7, .69, .67), (.70, .69, .67), (.6, .6, .59)])
-            v0 = -3.2 if lay else -1.2
+            v0 = -3.2; ta, tb = (max(1.05, -1.3 - y[j]) for j in (a, b))   # jalan turun di bawah muka laut (-2.6): tembok parit ikut meninggi
+            if max(ta, tb) > 1.06:
+                for sd in (1, -1): quad('benda', [at(a, sd * (w[a] + .42), 1.05), at(b, sd * (w[b] + .42), 1.05), at(b, sd * (w[b] + .47), tb), at(a, sd * (w[a] + .47), ta)], (.60, .59, .57), 0, k, ke=at(a, 0, 2.6)); quad('benda', [at(a, sd * (w[a] + .42), ta), at(b, sd * (w[b] + .42), tb), at(b, sd * (w[b] + .9), tb), at(a, sd * (w[a] + .9), ta)], (.68, .67, .64), 0, k, n=UP)
             for sd in (1, -1):
-                v = [at(a, sd * (w[a] + .42), 1.05), at(b, sd * (w[b] + .42), 1.05), at(b, sd * (w[b] + .42), v0 if lay else -1.2), at(a, sd * (w[a] + .42), v0 if lay else -1.2)]; quad('benda', v, (.56, .57, .58) if n != 'pelangi' else (.80, .82, .84), 0, k, ke=at(a, sd * 60, 0))
-                for h, r in ((1.42, .05), (1.24, .03)): v = [at(a, sd * (w[a] + .28), h - r), at(b, sd * (w[b] + .28), h - r), at(b, sd * (w[b] + .28), h + r), at(a, sd * (w[a] + .28), h + r)]; quad('benda', v if sd < 0 else v[::-1], (.62, .64, .66), 0, k); quad('benda', v[::-1] if sd < 0 else v, (.5, .52, .54), 0, k)
+                v = [at(a, sd * (w[a] + .42 + .48 * (ta > 1.06)), ta), at(b, sd * (w[b] + .42 + .48 * (tb > 1.06)), tb), at(b, sd * (w[b] + .42), v0), at(a, sd * (w[a] + .42), v0)]; quad('benda', v, (.56, .57, .58) if n != 'pelangi' else (.80, .82, .84), 0, k, ke=at(a, sd * 60, 0))
+                for h, r in ((.37, .05), (.19, .03)): ea, eb = (.28 + .3 * (q_ > 1.06) for q_ in (ta, tb)); v = [at(a, sd * (w[a] + ea), ta + h - r), at(b, sd * (w[b] + eb), tb + h - r), at(b, sd * (w[b] + eb), tb + h + r), at(a, sd * (w[a] + ea), ta + h + r)]; quad('benda', v if sd < 0 else v[::-1], (.62, .64, .66), 0, k); quad('benda', v[::-1] if sd < 0 else v, (.5, .52, .54), 0, k)
             if lay: v = [at(a, -w[a] - .42, -3.2), at(b, -w[b] - .42, -3.2), at(b, w[b] + .42, -3.2), at(a, w[a] + .42, -3.2)]; quad('benda', v, (.4, .4, .41), 0, k, n=(0, -1, 0))
             if i % 2 == 0:
-                for sd in (1, -1): balok(at(i, sd * (w[i] + .28), 1.2), T3[i], UP, S3[i], .05, .24, .04, (.6, .62, .64), 0, k)
+                for sd in (1, -1): balok(at(i, sd * (w[i] + .28 + .3 * (ta > 1.06)), ta + .15), T3[i], UP, S3[i], .05, .24, .04, (.6, .62, .64), 0, k)
         # terowongan: lampu, kipas, pintu darurat, rambu dinding
         if atap and i % 3 == 0:
             for sd in (1, -1): c = at(i, sd * min(4.6, w[i] - 3), 5.62); balok(c, T3[i], UP, S3[i], 1.5, .07, .16, warna, 1., k); LAMPU.append((*c, *(np.array(warna) * kuat), 13))
         if atap and i % 22 == 11:
             for sd in (1, -1):
                 c = at(i, sd * 1.55, 5.35)
-                for j in range(8): a0, a1 = j / 8 * 2 * math.pi, (j + 1) / 8 * 2 * math.pi; f = lambda an, e: c + (S3[i] * math.cos(an) + UP * math.sin(an)) * .62 + T3[i] * e; quad('benda', [f(a0, -1.5), f(a1, -1.5), f(a1, 1.5), f(a0, 1.5)], (.55, .57, .58), 0, k, n=S3[i] * math.cos((a0 + a1) / 2) + UP * math.sin((a0 + a1) / 2)); quad('benda', [c + T3[i] * -1.45, f(a1, -1.5), f(a0, -1.5), c + T3[i] * -1.45], GELAP, 0, k, n=-T3[i])
+                for j in range(8): a0, a1 = j / 8 * 2 * math.pi, (j + 1) / 8 * 2 * math.pi; f = lambda an, e: c + (S3[i] * math.cos(an) + UP * math.sin(an)) * .62 + T3[i] * e; quad('benda', [f(a0, -1.5), f(a1, -1.5), f(a1, 1.5), f(a0, 1.5)], (.55, .57, .58), 0, k, n=S3[i] * math.cos((a0 + a1) / 2) + UP * math.sin((a0 + a1) / 2)); quad('benda', [c + T3[i] * -1.45, f(a1, -1.5), f(a0, -1.5), c + T3[i] * -1.45], GELAP, 0, k, n=-T3[i]); quad('benda', [c + T3[i] * 1.45, f(a0, 1.5), f(a1, 1.5), c + T3[i] * 1.45], GELAP, 0, k, n=T3[i])
         if atap and i % 26 == 13 and w[i] < 9.2:
             sd = 1; c = at(i, sd * (w[i] + .40), 1.35); balok(c, T3[i], UP, S3[i], .75, 1.05, .05, (.12, .42, .26), 0, k); balok(at(i, sd * (w[i] + .34), 2.95), T3[i], UP, S3[i], .8, .22, .06, HIJAU, 1., k); LAMPU.append((*at(i, sd * (w[i] - .4), 2.8), .05, .9, .4, 4))
         if atap and i % 4 == 2:
@@ -82,7 +89,9 @@ for gi, (n, g) in enumerate(G.items()):
         for v, ar in ((a0, -1), (b0, 1)):
             i = int(np.argmin(abs(s - v))); W2 = w[i] + 7; k = grp(min(i, len(s) - 2)); c = O[i]; d = T3[i] * ar; f = lambda x, h, z=0.: at(i, x, h) + d * z; mk = lambda p: quad('benda', p, (.60, .585, .55), 0, k, n=d)
             mk([f(-W2, 6.4, .05), f(W2, 6.4, .05), f(W2, 10, .05), f(-W2, 10, .05)]); [mk([f(x0, -.5, .05), f(x1, -.5, .05), f(x1, 6.4, .05), f(x0, 6.4, .05)]) for x0, x1 in ((-W2, -w[i] - .45), (w[i] + .45, W2))]
-            for sd in (1, -1): quad('benda', [f(sd * (w[i] + .46), 3.3, .06), f(sd * (w[i] + .30), 4.3, .06), f(sd * (w[i] - .7), 5.4, .06), f(sd * (w[i] + .46), 6.41, .06)], (.60, .585, .55), 0, k, n=d); quad('benda', [f(sd * (w[i] + .46), 6.41, .06), f(sd * (w[i] - .7), 5.4, .06), f(sd * (w[i] - 3.2), 6.15, .06), f(sd * (w[i] - 3.6), 6.41, .06)], (.60, .585, .55), 0, k, n=d)
+            for sd in (1, -1):
+                for (x0, h0), (x1, h1) in zip(LENGKUNG, LENGKUNG[1:] + [(-w[i], 6.4)]): quad('benda', [f(sd * (w[i] + x0 + .01), h0, .06), f(sd * (w[i] + x1 + .01), h1, .06), f(sd * (w[i] + x1 + .01), 6.41, .06), f(sd * (w[i] + x0 + .01), 6.41, .06)], (.60, .585, .55), 0, k, n=d)
+            for sd in (1, -1): quad('benda', [f(sd * w[i], 0, .04), f(sd * (w[i] + .5), 0, .04), f(sd * (w[i] + .5), 1.06, .04), f(sd * (w[i] + .1), 1.06, .04)], (.60, .585, .55), 0, k, n=-d)   # ujung tembok parit, dilihat dari dalam
             balok(f(0, 10.1, .3), S3[i], UP, d, W2 + .3, .28, .5, (.75, .73, .69), 0, k)
             for j in range(int(w[i] * 2 / 1.2)): x = -w[i] + .6 + j * 1.2; quad('benda', [f(x - .6, 6.42, .09), f(x + .1, 6.42, .09), f(x + .6, 6.95, .09), f(x - .1, 6.95, .09)], (1., .72, .05) if j % 2 else (.06, .06, .06), 0, k, n=d)
             for x in (-w[i] * .6, w[i] * .6): balok(f(x, 9.2, .5), S3[i], UP, d, .5, .1, .25, (1., .9, .72), 1., k); LAMPU.append((*f(x, 8.8, 2.2), 2.6, 2.2, 1.7, 12))
@@ -104,7 +113,7 @@ for gi, (n, g) in enumerate(G.items()):
                 k = grp(i); A, B = at(i, sd * xk(i), yk(s[i])), at(j, sd * xk(j), yk(s[j])); r = .20
                 for o in (UP * r, S3[i] * r): quad('benda', [A - o, B - o, B + o, A + o], (.86, .88, .9), 0, k); quad('benda', [A + o, B + o, B - o, A - o], (.86, .88, .9), 0, k)
                 h = (s[i] - a0) / LB; rb = np.clip(np.array([abs(h * 6 - 3) - 1, 2 - abs(h * 6 - 2), 2 - abs(h * 6 - 4)]), 0, 1) * .85 + .15; balok(A + UP * .34, T3[i], UP, S3[i], .16, .12, .12, tuple(rb), 1., k)
-                if yk(s[i]) > 2: C = at(i, sd * xk(i), .6); o = T3[i] * .05; quad('benda', [C - o, C + o, A + o, A - o], (.7, .72, .75), 0, k); quad('benda', [A - o, A + o, C + o, C - o], (.7, .72, .75), 0, k)
+                if yk(s[i]) > 2: C = at(i, sd * xk(i), .6); o = T3[i] * .05; quad('benda', [C - o, C + o, A + o, A - o], (.7, .72, .75), 0, k, tipis=True)
                 balok(at(i, sd * (w[i] + .95), -.35), T3[i], UP, S3[i], .35, .3, .75, (.66, .68, .7), 0, k) if i % 2 == 0 else None
     LB = LineString(q); buka = [LineString([q[i] for i in range(len(s)) if a <= s[i] <= b]) for a, b in ([(0, min([v for v, _ in rg('atap')] or [L]) + 26)] + ([(max(v for _, v in rg('atap')) - 26, L)] if rg('atap') else []))]
     for z in D['zona']: o = D['zona'][z]['geser']; KOR[z] += [[[round(x - o[0], 1), round(zz - o[1], 1)] for x, zz in b.buffer(HW + 10, cap_style='flat').exterior.coords] for b in buka]
@@ -136,20 +145,30 @@ def put(n, a):
 hdr = dict(tol=META, m={})
 for m in P_:
     if not P_[m]: continue
-    g = np.array([a * 1000 + b for a, b in GR[m]]); od = np.argsort(g, kind='stable'); g = g[od]; p, n, c, e, uv = (np.array(v)[od].reshape(len(od) * 4, -1) for v in (P_[m], N_[m], C_[m], E_[m], UV_[m])); L_ = np.zeros((len(p), 3)); D_, I_ = KD.query(p, k=14, distance_upper_bound=34)
+    g = np.array([a * 1000 + b for a, b in GR[m]]); od = np.argsort(g, kind='stable'); g = g[od]; p, n, c, e, uv, wt = (np.array(v)[od].reshape(len(od) * 4, -1) for v in (P_[m], N_[m], C_[m], E_[m], UV_[m], W_[m])); L_ = np.zeros((len(p), 3)); D_, I_ = KD.query(p, k=14, distance_upper_bound=34)
     for j in range(14):
         ok = np.isfinite(D_[:, j]) & (I_[:, j] < len(LA)); l = LA[I_[ok, j]]; v = l[:, :3] - p[ok]; d = np.linalg.norm(v, axis=1) + .05; nd = (v * n[ok]).sum(1) / d if m != 'jalan' else v[:, 1] / d; nd = np.clip(nd * .75 + .25, 0, 1) if m != 'jalan' else np.clip(nd, 0, 1); L_[ok] += l[:, 3:6] * (nd * np.exp(-(d / l[:, 6:7].T[0]) ** 2 * 1.6) / (1 + (d / 6) ** 2))[:, None]
     lg = langit(p); L_ += (1 - lg)[:, None] * .10; L_ = np.clip(np.sqrt(L_ / 4), 0, 1)
-    put(m + '_p', p.astype('<f4')); put(m + '_n', np.c_[np.round(n * 127), 0 * n[:, :1]].astype('i1')); put(m + '_c', np.c_[np.round(np.clip(c, 0, 1) * 255), np.round(e * 255)].astype('u1')); put(m + '_l', np.c_[np.round(L_ * 255), np.round(lg * 255)].astype('u1'))
+    put(m + '_p', p.astype('<f4')); put(m + '_n', np.c_[np.round(n * 127), wt * 127].astype('i1')); put(m + '_c', np.c_[np.round(np.clip(c, 0, 1) * 255), np.round(e * 255)].astype('u1')); put(m + '_l', np.c_[np.round(L_ * 255), np.round(lg * 255)].astype('u1'))
     if m != 'benda': put(m + '_u', uv.astype('<f4'))
     ids, st, ct = np.unique(g, return_index=True, return_counts=True); hdr['m'][m] = dict(nq=len(g), grup=[[int(i), int(a), int(b)] for i, a, b in zip(ids, st, ct)]); tot[m] = len(g) * 2
 # dataran gelap di bawah kota & muka laut (poligon, lubang di jalur tol yang turun)
-gd = {z: v['geser'] for z, v in D['zona'].items()}; tr = unary_union([LineString(g['q']).buffer(HW + 7.5) for g in G.values()]); bj = lambda p: [dict(l=[[round(x, 1), round(z, 1)] for x, z in q.exterior.coords[:-1]], h=[[[round(x, 1), round(z, 1)] for x, z in r.coords[:-1]] for r in q.interiors]) for q in (p.geoms if hasattr(p, 'geoms') else [p]) if q.area > 5]
-kotak = lambda z, *b: box(b[0] + gd[z][0], b[1] + gd[z][1], b[2] + gd[z][0], b[3] + gd[z][1]); inti = unary_union([kotak('shibuya', -370, -396, 288, 333), kotak('ginza', -343, -236, 343, 234), kotak('odaiba', -418, -298, 418, 298)])
-darat = unary_union([box(-760, -760, 622, 570), box(622, -640, 1655, 410), kotak('odaiba', -500, 300, 500, 760), kotak('odaiba', -500, -34, -418, 300), kotak('odaiba', 418, 20, 480, 300)]).difference(inti).difference(tr); dalam = unary_union([LineString([q for q, h in zip(g['q'], g['y']) if h < 1.2]).buffer(HW + 1.) for g in G.values() if (g['y'] < 1.2).sum() > 1])
+gd = {z: v['geser'] for z, v in D['zona'].items()}; 
+def ruas(atas, tepi):      # pita jalan di ruas yang tingginya < atas; tiap ruas terpisah (dulu disambung garis lurus: laut terpotong pita miring)
+    L = []
+    for g in G.values():
+        for i in range(len(g['s']) - 1):
+            if min(g['y'][i], g['y'][i + 1]) < atas: L.append(Polygon([(g['q'][j][0] + e * g['t'][j][1] * (g['w'][j] + tepi), g['q'][j][1] - e * g['t'][j][0] * (g['w'][j] + tepi)) for j, e in ((i, 1), (i + 1, 1), (i + 1, -1), (i, -1))]).buffer(.02, join_style='mitre'))
+    return unary_union(L).simplify(.03)
+tr = ruas(3.4, .55); bj = lambda p: [dict(l=[[round(x, 1), round(z, 1)] for x, z in q.exterior.coords[:-1]], h=[[[round(x, 1), round(z, 1)] for x, z in r.coords[:-1]] for r in q.interiors]) for q in (p.geoms if hasattr(p, 'geoms') else [p]) if q.area > 5]
+kotak = lambda z, *b: box(b[0] + gd[z][0], b[1] + gd[z][1], b[2] + gd[z][0], b[3] + gd[z][1]); inti = unary_union([kotak('shibuya', -383, -409, 301, 346), kotak('ginza', -356, -249, 356, 247), kotak('odaiba', -431, -311, 431, 311)])
+darat = unary_union([box(-760, -760, 622, 570), box(622, -640, 1655, 410), kotak('odaiba', -500, 300, 500, 760), kotak('odaiba', -500, -34, -418, 300), kotak('odaiba', 418, 20, 480, 300), kotak('arena', -122, -350, 438, 350).difference(kotak('arena', -121, -79, 121, 79))]).difference(inti).difference(tr); dalam = ruas(.45, .5)
 # laut tidak boleh lewat di bawah aspal (aspal basah tembus pandang): potong dengan daratan Odaiba dan lantai arena
 TUTUP = kotak('arena', -122, -350, 438, 350); fo = AK + '/../../model/odaiba.bin'
 if os.path.exists(fo): bo = zlib.decompress(open(fo, 'rb').read()); ho = json.loads(bo[4:4 + int.from_bytes(bo[:4], 'little')]); x0, z0, x1, z1 = ho['batas']; ox, oz = gd['odaiba']; TUTUP = TUTUP.union(kotak('odaiba', x0, z0, x1, z1).difference(unary_union([Polygon([(x + ox, z + oz) for x, z in P]).buffer(1.2) for P in ho['laut']])))
+# tembok pantai di tepi peta Odaiba (di dalam peta sudah ada dari bangun.py)
+if os.path.exists(fo):
+    tp = kotak('odaiba', x0 + .1, z0 + .1, x1 - .1, z1 - .1).exterior.difference(unary_union([Polygon([(x + ox, z + oz) for x, z in P]) for P in ho['laut']])).difference(tr); hdr['tepi'] = [[[round(x, 1), round(z, 1)] for x, z in l.coords] for l in (tp.geoms if hasattr(tp, 'geoms') else [tp])]
 hdr['darat'] = bj(darat); hdr['laut'] = bj(box(-900, 380, 3000, 2100).union(box(1600, -900, 3000, 2100)).difference(unary_union([box(-900, 380, 622, 560), box(-900, 380, 1650, 400)])).difference(dalam).difference(TUTUP))
 hdr['buf'] = meta; j = json.dumps(hdr, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); z = zlib.compress(len(j).to_bytes(4, 'little') + j + b''.join(raw), 9); open(AK + '/../../model/tol.bin', 'wb').write(z); json.dump(KOR, open(AK + '/koridor.json', 'w'), separators=(',', ':')); print(tot, len(LA), 'lampu', len(z) // 1024, 'KB')
 

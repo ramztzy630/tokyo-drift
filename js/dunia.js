@@ -8,7 +8,7 @@ export class Dunia {
   async bangun(scene, kabar) {
     this.scene = scene; const J = await (await fetch(new URL('../model/dunia.json', import.meta.url))).json(); this.tata = J; const T = await muatFasad(), aspal = texAspal();
     this.tol = await bangunTol(aspal, T.n); scene.add(this.tol.akar); const [a, b] = await Promise.all([langitHdr('senja'), langitHdr('malam')]); this.env = { senja: a, malam: b };
-    this.zona = await Promise.all(['shibuya', 'ginza', 'odaiba'].filter(z => J.zona[z] && J.ada.includes(z)).map(z => bangunKota(z, J.zona[z].geser))); kabar?.('Menyambung jalan');
+    this.zona = await Promise.all(['shibuya', 'ginza', 'odaiba'].filter(z => J.zona[z] && J.ada.includes(z)).map(z => bangunKota(z, J.zona[z].geser))); kabar?.('Menyambung jalan'); this.tol.sambung(this.zona); for (const z of this.zona) z.bukaGerbang((x, y) => { const c = this.tol.cari(x, y, this.kr2 ||= {}); return c && c.dl < 2 && Math.abs(c.lat) < c.w; });
     const ga = J.zona.arena.geser, ar = new THREE.Group(); ar.position.set(ga[0], 0, ga[1]); this.arena = buildWorld(ar, null, T, true); Object.assign(this.arena, { akar: ar, geser: ga, batas: [ga[0] - 122, ga[1] - 80, ga[0] + 122, ga[1] + 80] }); for (const z of this.zona) scene.add(z.akar); scene.add(ar);
     this.langit = buatLangit(T.n); scene.add(this.langit); this.hemi = new THREE.HemisphereLight(0xffffff, 0x3a3230, 2.1); this.sun = new THREE.DirectionalLight(0xffe2c0, 1.2); scene.add(this.hemi, this.sun, this.sun.target);
     this.fr = new THREE.Frustum(); this.pv = new THREE.Matrix4(); this.basah = true; this.hm = false; this.o = { r: 0, g: 0, b: 0, s: 1, l: 1 }; this.gelap = 0; this.di = { nama: 'shibuya', zona: null, tol: null, dalam: 0 }; this.cH = new THREE.Color(); this.tr = 0; this.S = new THREE.Vector3(); this.kr = {}; this.redup = 1;
@@ -19,7 +19,7 @@ export class Dunia {
   zonaDi(x, z) { for (const q of this.zona) if (q.kena(x, z)) return q; return null; }
   diArena(x, z) { const b = this.arena.batas; return x > b[0] && x < b[2] && z > b[1] && z < b[3]; }
   sdf(x, z) { if (this.diArena(x, z)) { const b = this.arena.batas; return Math.max(Math.min(x - b[0], b[2] - x, z - b[1], b[3] - z), this.tol.sdf(x, z)); } const q = this.zonaDi(x, z); return Math.max(q ? q.sdf(x, z) : -8, this.tol.sdf(x, z)); }
-  tinggi(x, z, o) { const q = this.zonaDi(x, z); if (this.tol.tinggi(x, z, o)) { if (q && o.h < .02 && o.h > -.02) q.tinggi(x, z, o); return; } if (q) return q.tinggi(x, z, o); o.h = 0; o.nx = o.nz = 0; o.ny = 1; }
+  tinggi(x, z, o) { const q = this.zonaDi(x, z); const t = this.tol.tinggi(x, z, o); if (t) { if (q && o.h < .02 && o.h > -.02 && Math.abs(t.lat) > t.w - .4) q.tinggi(x, z, o); return; } if (q) return q.tinggi(x, z, o); o.h = 0; o.nx = o.nz = 0; o.ny = 1; }
   /** gesekan permukaan: aspal 1, trotoar & marka sedikit lebih licin */
   gesek(x, z) { const q = this.zonaDi(x, z); return q && q.jalan(x, z) < -.2 ? .9 : 1; }
   /** kasar jalan: gelombang halus aspal + sambungan dek jembatan, beberapa milimeter, dirasakan pegas */
@@ -57,7 +57,7 @@ export class Dunia {
     // arah matahari tiap zona sedikit berbeda (bayangannya dipanggang); pindahnya pelan di jalan penghubung
     let zS = D.zona; if (!zS) { let bd = 1e9; for (const k of this.zona) { const d = jarak(k.batas, x, z); if (d < bd) { bd = d; zS = k; } } } this.S.set(...zS.matahari); WAKTU.S.value.lerp(this.S, dt ? 1 - Math.exp(-dt * .8) : 1).normalize();
     KABUT.fd.value += ((D.zona && !ar ? D.zona.kabut : .0019) - KABUT.fd.value) * (dt ? 1 - Math.exp(-dt * .9) : 1);
-    this.langit.visible = !dalam; this.tol.laut.visible = !dalam && (tinggiJ || ar || D.nama === 'odaiba'); this.tol.darat.visible = !dalam && (diTol || ar || D.nama === 'odaiba'); this.kotaAktif = null;
+    this.langit.visible = !dalam; this.tol.darat.visible = this.tol.laut.visible = !dalam; // digambar setelah gedung, jadi yang tertutup gedung tidak makan biaya; dari terowongan pun terlihat lewat mulutnya this.kotaAktif = null;
     for (const k of this.zona) { const d = jarak(k.batas, p.x, p.z), v = !dalam && d < jauh; k.akar.visible = v; if (v) { const w = wet && k === D.zona && Math.abs(p.y) < 12; k.update(cam, this.fr, dt, w); if (w) this.kotaAktif = k; } } const a = this.arena, da = jarak(a.batas, p.x, p.z); a.akar.visible = !dalam && da < 420; a.mirror.visible = wet && ar;
     this.tol.update(cam, this.fr, dt, dalam ? 330 : tinggiJ ? 620 : diTol ? 420 : 170);
     // cahaya untuk mobil pemain: satu lampu langit + satu matahari, warnanya mengikuti tempat

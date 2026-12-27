@@ -40,7 +40,7 @@ void main(){vec3 V=vP-cameraPosition;float d=length(V);V/=d;vec3 N=normalize(vN)
  o=akhir(kabut(k,d,V),1.);}` });
 }
 // noda bayangan + sorot lampu depan + pendar lampu belakang, satu kotak per mobil (premultiplied)
-const matNoda = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, uniforms: uk(),
+const matNoda = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -8, uniforms: uk(),
   vertexShader: `uniform float senja;in vec4 i0,i1,i2,i3;out vec2 vQ;out vec4 vI;out vec3 vP;
 ${PUTAR}void main(){float a=1.-senja;vec2 h=i2.xy;float mu=h.y+mix(1.,10.5,a),bl=h.y+mix(1.,2.6,a);vec3 p=vec3(position.x*(h.x+mix(1.,mix(1.1,2.4,step(0.,position.z)),a)),.03,position.z>0.?mu:-bl);vQ=p.xz;vI=vec4(h,i2.z,i2.w);vec4 w=modelMatrix*vec4(arah(i0,vec4(i3.x,0.,0.,0.))*p+i0.xyz,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader: UM + `in vec2 vQ;in vec4 vI;in vec3 vP;out vec4 o;void main(){vec2 h=vI.xy-vec2(.12,.18),q=abs(vQ)-h;float e=length(max(q,0.))+min(max(q.x,q.y),0.);float a=.80*(1.-smoothstep(-.55,.85,e));a=max(a,0.);

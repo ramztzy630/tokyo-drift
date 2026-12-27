@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 // Jejak ban: satu mesh, buffer melingkar
 export class Skids {
-  constructor(scene, n = 520) { this.n = n; this.i = 0; this.last = [null, null, null, null]; const g = this.g = new THREE.BufferGeometry(); this.p = new Float32Array(n * 18); this.c = new Float32Array(n * 24); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.c, 4).setUsage(THREE.DynamicDrawUsage)); this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); this.m.frustumCulled = false; this.m.renderOrder = 3; scene.add(this.m); }
+  constructor(scene, n = 520) { this.n = n; this.i = 0; this.last = [null, null, null, null]; const g = this.g = new THREE.BufferGeometry(); this.p = new Float32Array(n * 18); this.c = new Float32Array(n * 24); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.c, 4).setUsage(THREE.DynamicDrawUsage)); this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -8 })); this.m.frustumCulled = false; this.m.renderOrder = 3; scene.add(this.m); }
   clear() { this.c.fill(0); this.g.attributes.color.needsUpdate = true; this.last = [null, null, null, null]; }
   update(car) {
     let dirty = false; const lo = this.i;
