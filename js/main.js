@@ -1,9 +1,9 @@
 import * as THREE from '../vendor/three.module.js';
 import { Car, defaultAssist } from './physics.js'; import { GT3RS, SETUPS } from './cars.js';
-import { buildWorld, buildEnv } from './world.js'; import { buildCar, drawGauge } from './carmesh.js';
+import { buildWorld, buildEnv } from './world.js'; import { loadCar, drawGauge } from './carmesh.js';
 import { Controls } from './controls.js'; import { Skids, Smoke, Sound } from './fx.js'; import { STAGES, buildLoad, stats } from './bench.js';
 
-const $ = i => document.getElementById(i), stage = $('stage'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), VER = 'fase 1.0';
+const $ = i => document.getElementById(i), stage = $('stage'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), VER = 'fase 2.0';
 const KEY = 'td-setelan-1', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const opt = { setup: 'drift', wet: true, auto: true, abs: true, tc: false, esc: false, counter: 90, sens: 100, res: 'auto', sound: true, cam: 0, best: 0, ...saved };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(opt)); } catch {} };
@@ -17,9 +17,8 @@ try { await Promise.race([Promise.all([document.fonts.load('800 40px "M PLUS 1p"
 const scene = new THREE.Scene(), env = buildEnv(renderer), world = buildWorld(scene, env), cam = new THREE.PerspectiveCamera(62, 1, .3, 900);
 const ground = { sample(x, z, o) { o.h = 0; o.nx = 0; o.ny = 1; o.nz = 0; o.mu = opt.wet ? .8 : 1; } };
 const car = new Car(GT3RS, SETUPS[opt.setup], ground); car.colliders = world.colliders;
-const vis = buildCar(env, GT3RS); scene.add(vis.car);
-const ref = vis.car.clone(true); world.mirror.add(ref); // pantulan mobil di aspal
-const refW = vis.wheels.map(w => { const i = vis.car.children.indexOf(w.piv); return { piv: ref.children[i], spin: ref.children[i].children[0] }; });
+const vis = await loadCar(env, GT3RS, p => { $('load').textContent = `Memuat mobil ${Math.round(p * 100)}%`; }).catch(e => { $('load').textContent = 'Gagal memuat mobil: ' + e.message; throw e; }); scene.add(vis.car);
+const ref = vis.ref.car, refW = vis.ref.wheels; world.mirror.add(ref); // pantulan mobil di aspal
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 5.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: world.glow, color: 0, transparent: true, opacity: .95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); blob.renderOrder = 3; scene.add(blob);
 const beamTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); g.filter = 'blur(7px)'; for (const x of [44, 84]) { const q = g.createLinearGradient(0, 256, 0, 0); q.addColorStop(0, 'rgba(226,238,255,.0)'); q.addColorStop(.1, 'rgba(226,238,255,.75)'); q.addColorStop(1, 'rgba(226,238,255,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 7, 246); g.lineTo(x + 7, 246); g.lineTo(x + 36, 12); g.lineTo(x - 36, 12); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 const beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 19).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0, 11.2), new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); beam.renderOrder = 3; scene.add(beam);
@@ -64,14 +63,14 @@ function scoring(dt) {
 let camInit = true; const cp = new THREE.Vector3(), look = new THREE.Vector3(), cy = { a: 0, d: 0, ax: 0, ay: 0 }, tv = new THREE.Vector3(), tq = new THREE.Quaternion(), flip = new THREE.Quaternion(0, 1, 0, 0), eu = new THREE.Euler();
 function camera(dt) {
   const m = opt.cam, inside = m === 1, near = inside ? .06 : .25; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
-  vis.cockpit.group.visible = inside; vis.parts.glass.visible = !inside; vis.parts.carbon.visible = true;
+  if (camera.in !== inside) vis.view(camera.in = inside);
   const e = k => camInit ? 1 : 1 - Math.exp(-dt * k); cy.ax += (car.ax - cy.ax) * e(7); cy.ay += (car.ay - cy.ay) * e(7);
   let fov; tv.set(car.pos[0], car.pos[1], car.pos[2]);
   if (inside || m === 2) {
     // mata pengemudi: ikut mobil, menoleh ke arah laju saat drift, kepala terdorong gaya G
     const yaw = cl(car.beta * .62 + car.steer * .16, -.75, .75); cy.d += (yaw - cy.d) * e(6);
     const p = inside ? vis.cockpit.eye.clone() : new THREE.Vector3(0, .62, .75); if (inside) { p.x -= cl(cy.ay * .0032, -.05, .05); p.z -= cl(cy.ax * .003, -.04, .05); }
-    cam.position.copy(p.applyQuaternion(vis.car.quaternion).add(tv)); cam.quaternion.copy(vis.car.quaternion).multiply(flip).multiply(tq.setFromEuler(eu.set(-.085 - cl(cy.ax * .0022, -.03, .03), cy.d, cl(cy.ay * .0025, -.035, .035), 'YXZ'))); fov = inside ? 66 : 70; camInit = false;
+    cam.position.copy(p.applyQuaternion(vis.car.quaternion).add(tv)); cam.quaternion.copy(vis.car.quaternion).multiply(flip).multiply(tq.setFromEuler(eu.set(-.085 - cl(cy.ax * .0022, -.03, .03), cy.d, cl(cy.ay * .0025, -.035, .035), 'YXZ'))); fov = inside ? 60 : 70; camInit = false;
   } else {
     const far = m === 3, yaw = Math.atan2(car.R[6], car.R[8]), dir = car.speed > 3 && car.vz > 0 ? yaw + car.beta * .62 : yaw; let dd = dir - cy.a; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); cy.a += dd * e(5.2);
     const D = (far ? 8.6 : 5.5) + cl(cy.ax * .07, -.5, .7), h = far ? 3.0 : 1.75; cp.set(tv.x - Math.sin(cy.a) * D, h, tv.z - Math.cos(cy.a) * D); cam.position.copy(cp); look.set(tv.x + Math.sin(cy.a) * 3, .85, tv.z + Math.cos(cy.a) * 3); cam.lookAt(look); fov = 58 + cl(car.speed * .22, 0, 14); camInit = false;
@@ -85,7 +84,7 @@ function sync(dt) {
   car.wheels.forEach((w, i) => { for (const v of [vis.wheels[i], refW[i]]) { v.piv.position.y = w.mount - w.len; v.piv.rotation.y = w.steer; v.spin.rotation.x = w.spin; } });
   const yaw = Math.atan2(car.R[6], car.R[8]); blob.position.set(car.pos[0], .015, car.pos[2]); blob.rotation.y = yaw; beam.position.set(car.pos[0], .016, car.pos[2]); beam.rotation.y = yaw;
   const b = ctl.out.brake > .05 && car.gear > 0; if (b !== brakeOn) { brakeOn = b; vis.lampR.color.copy(lamps[+b]); }
-  vis.cockpit.spin.rotation.z = car.steer * 4.2;                       // setir ikut roda, termasuk countersteer
+  vis.cockpit.spin.rotation.z = -car.steer * 4.2;                       // setir ikut roda, termasuk countersteer
   const g = car.gear < 0 ? 'R' : String(car.gear); gaugeT += dt; hudT += dt;
   if (opt.cam === 1 && gaugeT > .066) { gaugeT = 0; drawGauge(vis.cockpit, Math.min(car.rpm, 10000), g, car.kph, [['TC', opt.tc && car.tcCut < .9], ['ABS', opt.abs && car.wheels.some(w => w.abs < .9)], ['ESC', opt.esc && car.escCut < .95]]); }
   if (hudT > .05) { hudT = 0; $('kph').textContent = Math.round(car.kph); $('gear').textContent = g; $('rpm').style.transform = `scaleX(${cl(car.rpm / 9000, 0, 1)})`; $('rpm').className = car.rpm > 8300 ? 'hot' : ''; const a = Math.abs(car.beta * 57.3); $('ang').textContent = a > 4 && car.speed > 2 ? Math.round(a) + '°' : ''; $('pts').textContent = score.cur > 20 ? Math.round(score.cur).toLocaleString('id-ID') + '  x' + score.mul.toFixed(1) : ''; }
@@ -111,10 +110,10 @@ function advance(dt) { const inp = ctl.update(dt, car); const n = Math.max(1, Ma
 function frame(now) {
   requestAnimationFrame(frame); const raw = last ? now - last : 16.7; last = now; const dt = Math.min(raw / 1000, .05);
   if (state === 'main') { advance(dt); sync(dt); camera(dt); if (raw < 200) adapt(raw); if (msg > 0 && (msg -= dt) <= 0) $('note').className = ''; }
-  else { if (sound.ctx) sound.update(car, false); spin += dt * (bench ? .5 : .12); if (!bench && started) { sync(dt); camera(dt); } else { sync(0); vis.cockpit.group.visible = false; vis.parts.glass.visible = true; const a = 2.35 + (bench ? spin : Math.sin(spin) * .5), r = bench ? 7 : 5.6; if (cam.near !== .25 || cam.fov !== 50) { cam.near = .25; cam.fov = 50; cam.updateProjectionMatrix(); } const yw = Math.atan2(car.R[6], car.R[8]); cam.position.set(car.pos[0] + Math.sin(yw + a - 1.75) * r, 1.35, car.pos[2] + Math.cos(yw + a - 1.75) * r); const side = bench || W < 700 ? 0 : 1.5; look.set(car.pos[0] + Math.cos(yw + a - 1.75) * -side, .62, car.pos[2] + Math.sin(yw + a - 1.75) * side); cam.lookAt(look); if (bench) bench.load.root.position.set(car.pos[0], 0, car.pos[2]); } }
+  else { if (sound.ctx) sound.update(car, false); spin += dt * (bench ? .5 : .12); if (!bench && started) { sync(dt); camera(dt); } else { sync(0); if (camera.in) vis.view(camera.in = false); const a = 2.35 + (bench ? spin : Math.sin(spin) * .5), r = bench ? 7 : 5.6; if (cam.near !== .25 || cam.fov !== 50) { cam.near = .25; cam.fov = 50; cam.updateProjectionMatrix(); } const yw = Math.atan2(car.R[6], car.R[8]); cam.position.set(car.pos[0] + Math.sin(yw + a - 1.75) * r, 1.35, car.pos[2] + Math.cos(yw + a - 1.75) * r); const side = bench || W < 700 ? 0 : 1.5; look.set(car.pos[0] + Math.cos(yw + a - 1.75) * -side, .62, car.pos[2] + Math.sin(yw + a - 1.75) * side); cam.lookAt(look); if (bench) bench.load.root.position.set(car.pos[0], 0, car.pos[2]); } }
   renderer.render(scene, cam);
   if (bench) { bench.t += raw; if (bench.t > 900) { bench.f.push(raw); if (!bench.info) bench.info = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; } if (bench.t > 4900) { bench.res.push({ n: STAGES[bench.i].n, ...stats(bench.f), ...bench.info }); next(); } }
   fpsN++; if ((fpsT += raw) > 500) { $('fps').textContent = Math.round(fpsN * 1000 / fpsT) + ' FPS'; fpsT = fpsN = 0; }
 }
 applyOpt(); resize(); scale = baseScale(); applyScale(); reset(); show('menu'); $('load').remove(); requestAnimationFrame(frame);
-window.__game = { car, ctl, opt, world, renderer, applyOpt, play, show, advance, sync, camera, cam, scene, score, setState: s => { state = s; } };
+window.__game = { car, vis, ctl, opt, world, renderer, applyOpt, play, show, advance, sync, camera, cam, scene, score, setState: s => { state = s; } };

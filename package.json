@@ -1,2 +1,1 @@
-{ "name": "tokyo-drift", "version": "0.1.0", "private": true, "type": "module",
-  "scripts": { "start": "npx --yes http-server -c-1 .", "test": "node test/angka.mjs && node test/drift.mjs && node test/lintasan.mjs" } }
+{"name":"tokyo-drift","version":"0.1.0","private":true,"type":"module","scripts":{"start":"npx --yes http-server -c-1 .","test":"node test/angka.mjs && node test/drift.mjs && node test/lintasan.mjs"},"devDependencies":{"@gltf-transform/cli":"^4.5.1","meshoptimizer":"^1.3.0"}}
