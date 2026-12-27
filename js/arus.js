@@ -109,7 +109,7 @@ export class Arus {
   // ---------- tabrakan ----------
   lepas(m, dt, cam) { // meluncur dengan roda terkunci, lalu pulih
     const s = Math.sin(m.yaw), c = Math.cos(m.yaw), vl = m.vx * s + m.vz * c, vs = m.vx * c - m.vz * s, r1 = Math.max(0, 1 - 5.5 * dt / (Math.abs(vl) + .01)), r2 = Math.max(0, 1 - 8.5 * dt / (Math.abs(vs) + .01)), a = vl * r1, b = vs * r2; m.vx = s * a + c * b; m.vz = c * a - s * b; m.wy *= Math.exp(-dt * 2.2); m.wy -= Math.sign(m.wy) * Math.min(Math.abs(m.wy), dt * 1.6); m.x += m.vx * dt; m.z += m.vz * dt; m.yaw = putar(m.yaw + m.wy * dt); m.a = 0; m.rem = true; m.sein = 2; m.tk += dt;
-    const D = this.d.sdf, d = D(m.x, m.z); if (d < 1.1) { let nx = D(m.x + .5, m.z) - D(m.x - .5, m.z), nz = D(m.x, m.z + .5) - D(m.x, m.z - .5); const q = Math.hypot(nx, nz) || 1; nx /= q; nz /= q; m.x += nx * (1.1 - d) * .5; m.z += nz * (1.1 - d) * .5; const vn = m.vx * nx + m.vz * nz; if (vn < 0) { m.vx -= nx * vn * 1.25; m.vz -= nz * vn * 1.25; m.wy *= .6; } }
+    const D = this.d, d = D.sdf(m.x, m.z); if (d < 1.1) { let nx = D.sdf(m.x + .5, m.z) - D.sdf(m.x - .5, m.z), nz = D.sdf(m.x, m.z + .5) - D.sdf(m.x, m.z - .5); const q = Math.hypot(nx, nz) || 1; nx /= q; nz /= q; m.x += nx * (1.1 - d) * .5; m.z += nz * (1.1 - d) * .5; const vn = m.vx * nx + m.vz * nz; if (vn < 0) { m.vx -= nx * vn * 1.25; m.vz -= nz * vn * 1.25; m.wy *= .6; } }
     if (Math.hypot(m.vx, m.vz) > .35 || Math.abs(m.wy) > .15) { m.tk = Math.min(m.tk, 1); return; } if (m.tk < 3.2 || (m.tk * 3 | 0) === ((m.tk - dt) * 3 | 0)) return;      // cari jalan pulang 3x per detik saja
     // kembali ke lajur terdekat yang searah
     const lama = m.tk > 6, sm = lama ? 3.2 : 1.25; let ti = -1, ts = 0, td = lama ? 10 : 7.5;      // kalau lama tak dapat, boleh putar arah

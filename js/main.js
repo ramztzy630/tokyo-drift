@@ -3,7 +3,7 @@ import { Car, defaultAssist, SUSP } from './physics.js'; import { CARS, SETUPS, 
 import { setWaktu, WAKTU } from './kota.js'; import { Dunia, NAMA } from './dunia.js'; import { siapkanAset, kemajuan } from './aset.js'; import { Lapis, TINGKAT } from './lapis.js'; import { PetaMini } from './petamini.js'; import { Lalin } from './lalin.js'; import { buka } from './kota.js'; import { loadCar, drawGauge } from './carmesh.js';
 import { Controls } from './controls.js'; import { Skids, Smoke, Sound, Api } from './fx.js'; import { siapkanJam, perbaruiJam, setirSvg, perbaruiBan } from './hud.js'; import { STAGES, stats } from './bench.js';
 
-const $ = i => document.getElementById(i), stage = $('stage'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), VER = 'fase 5.0';
+const $ = i => document.getElementById(i), stage = $('stage'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), VER = 'fase 5.1';
 const KEY = 'td-setelan-1', saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const opt = { mobil: 'gt3rs', susp: 'standar', bloom: true, lalin: 'sedang', setir: 'bulat', waktu: 'senja', peta: 'shibuya', grip: 'sedang', spin: true, spion: true, detail: 'tinggi', setup: 'drift', wet: true, auto: true, abs: true, tc: false, esc: false, counter: 90, sens: 100, res: 'auto', sound: true, cam: 0, best: 0, ...saved };
 if (!CARS[opt.mobil]) opt.mobil = 'gt3rs'; if (opt.res !== 'auto' && !(+opt.res >= 50)) opt.res = 'auto';
