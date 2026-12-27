@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Tokyo drift</title>
+<meta name="claude:search" content="Purwarupa game balap dan drift 3D di Tokyo malam hari. Pemain menyetir mobil sport dengan fisika simulasi di arena tepi teluk, lewat sentuhan, keyboard, atau gamepad, dengan kamera cockpit dan kamera kejar. Ada juga tes FPS untuk mengukur kemampuan HP. Tampilan bergaya rambu tol Jepang: panel hijau dengan huruf putih.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@800&family=Overpass:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--sign:#006b4a;--sign2:#00513a;--ink:#f6faf7;--soft:#bfe0d2;--red:#ff3b2c;--blue:#9fb8cb}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#141b22;color:var(--ink);font:16px/1.4 Overpass,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;left:0;top:0;overflow:hidden}
+#stage.rot{transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+canvas{display:block;width:100%;height:100%}button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:8px 16px;font-weight:700;background:var(--sign2)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+.hud,.panel{display:none}[data-s=main] .hud{display:block}[data-s=menu] #menu,[data-s=result] #result{display:block}#stage[data-s=bench] #benching{display:block}
+.panel{position:absolute;left:16px;top:16px;bottom:16px;width:min(460px,calc(100% - 32px));overflow-y:auto;touch-action:pan-x pan-y;background:var(--sign);border:3px solid var(--ink);border-radius:16px;box-shadow:0 0 0 5px var(--sign);padding:18px 20px}
+h1{margin:0;font-size:34px;line-height:1.05;font-weight:800}p{margin:6px 0 14px;color:var(--soft)}
+.big{width:100%;min-height:54px;font-size:20px;background:var(--ink);color:#00432f}.sec{width:100%;margin-top:8px}
+fieldset{border:0;border-top:2px solid #ffffff38;margin:14px 0 0;padding:10px 0 0;display:grid;gap:8px}
+.ch{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:8px}.seg{display:flex;gap:6px}.seg button{flex:1;padding:6px 4px;font-size:15px}.seg [aria-pressed=true]{background:var(--ink);color:#00432f}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.tg label{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}.tg input{width:22px;height:22px;accent-color:#fff}
+.sl{display:grid;grid-template-columns:104px 1fr 48px;gap:8px;align-items:center;min-height:44px}input[type=range]{width:100%;height:32px;accent-color:#fff;touch-action:none}.sl output{text-align:right;font-variant-numeric:tabular-nums}
+.help{font-size:14px;margin:12px 0 0}
+#speed{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 6px #000a}
+#kph{font-size:56px;font-weight:800;line-height:.9;font-variant-numeric:tabular-nums}#speed small{font-size:14px;color:var(--blue)}#gear{display:inline-block;min-width:34px;margin-left:8px;padding:3px 8px 0;border-radius:6px;background:var(--ink);color:#14202a;font-size:24px;font-weight:800;vertical-align:14px}
+#tach{width:190px;height:7px;margin:5px auto 0;background:#0007;border-radius:4px;overflow:hidden}#rpm{height:100%;background:var(--ink);transform-origin:0 0}#rpm.hot{background:var(--red)}
+#drift{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 8px #000c;font-variant-numeric:tabular-nums}#ang{font-size:42px;font-weight:800;line-height:1}#pts{font-size:20px;font-weight:700;white-space:pre}
+#note{position:absolute;left:50%;top:92px;transform:translateX(-50%);padding:7px 18px 5px;border-radius:8px;background:var(--sign);border:2px solid var(--ink);font-size:19px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}#note.show{opacity:1}#note.bad{background:#a01c12}
+.tools{position:absolute;right:12px;top:10px;display:flex;gap:8px}.tools button{background:#0d1a22b8;font-size:14px;padding:6px 12px}#fps{position:absolute;left:14px;top:12px;font-size:14px;color:var(--blue);text-shadow:0 1px 4px #000}
+.tc{display:none}.touch .tc{display:block}.tc>*{position:absolute;touch-action:none}
+#pad{left:0;bottom:0;width:42%;height:64%}#rail{position:absolute;left:26px;bottom:34px;width:200px;height:72px;border-radius:36px;background:#0d1a2280;border:2px solid #ffffff4d}#knob{position:absolute;left:66px;top:0;width:68px;height:68px;border-radius:50%;background:#f6faf7d9}
+.ped{padding:0;overflow:hidden;background:#0d1a2299;border:2px solid #ffffff59;border-radius:14px}.ped i{position:absolute;inset:0;background:#f6faf766;transform-origin:0 100%;transform:scaleY(0)}#rem i{background:#ff3b2c99}.ped span{position:relative}
+#gas{right:18px;bottom:22px;width:86px;height:158px}#rem{right:116px;bottom:22px;width:86px;height:110px}#hand,#kick{background:#0d1a2299;border:2px solid #ffffff59;padding:0}#hand{right:214px;bottom:22px;width:78px;height:78px;border-radius:50%}#kick{right:116px;bottom:144px;width:86px;height:54px;font-size:15px}#hand.on,#kick.on{background:var(--ink);color:#14202a}
+.shift{display:none}.manual .shift{display:block}.touch.manual #up{right:18px;bottom:192px}.touch.manual #dn{right:116px;bottom:208px}.shift button,.touch .shift{position:absolute}#up,#dn{position:absolute;width:86px;background:#0d1a22b8}#stage:not(.touch) .shift{display:none}
+#benching{display:none;position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(440px,90%);background:var(--sign);border:3px solid var(--ink);border-radius:14px;padding:12px 18px;font-weight:700}#bbox{height:8px;margin-top:8px;background:#0005;border-radius:4px;overflow:hidden}#bbar{height:100%;background:var(--ink);transform-origin:0 0;transform:scaleX(0)}
+.row{display:grid;grid-template-columns:1fr 76px;gap:2px 8px;margin:9px 0;font-size:15px}.row b{grid-column:1/-1;height:10px;background:#0004;border-radius:5px;overflow:hidden}.row i{display:block;height:100%}.row strong{text-align:right;grid-row:1;grid-column:2;font-size:17px}.ok{background:#f6faf7}.mid{background:#ffd23e}.low{background:var(--red)}
+textarea{width:100%;height:104px;background:#00392a;border:0;border-radius:8px;padding:10px;font-size:13px;user-select:text;-webkit-user-select:text}
+@media(prefers-reduced-motion:reduce){#note{transition:none}}
+</style></head><body>
+<div id="stage" data-s="wait"><canvas id="gl"></canvas><div id="load" role="status">Menyiapkan arena...</div>
+<section class="hud"><div id="fps"></div><div id="drift"><div id="ang"></div><div id="pts"></div></div>
+<div id="speed"><span id="kph">0</span> <small>km/jam</small><span id="gear">1</span><div id="tach"><div id="rpm"></div></div></div>
+<div class="tc"><div id="pad" aria-label="Setir, geser kiri kanan"><div id="rail"><div id="knob"></div></div></div><button class="ped" id="gas"><i></i><span>Gas</span></button><button class="ped" id="rem"><i></i><span>Rem</span></button><button id="hand">Rem tangan</button><button id="kick">Kopling</button></div>
+<div class="shift"><button id="up">Gigi +</button><button id="dn">Gigi −</button></div>
+<div class="tools"><button id="bcam">Kamera</button><button id="breset">Ulang</button><button id="bfull">Layar penuh</button><button id="bmenu">Setelan</button></div></section>
+<div id="note" role="status"></div>
+<main class="panel" id="menu"><h1>Tokyo drift</h1><p>Uji handling di arena teluk. Rekor drift: <b id="best">0</b></p>
+<button class="big" id="go">Masuk arena</button><button class="sec" id="bench">Tes FPS HP ini (30 detik)</button>
+<fieldset><div class="ch"><span>Setelan</span><div class="seg"><button data-o="setup:drift">Drift</button><button data-o="setup:grip">Grip</button></div></div>
+<div class="ch"><span>Aspal</span><div class="seg"><button data-o="wet:true">Basah</button><button data-o="wet:false">Kering</button></div></div>
+<div class="ch"><span>Gigi</span><div class="seg"><button data-o="auto:true">Otomatis</button><button data-o="auto:false">Manual</button></div></div>
+<div class="ch"><span>Resolusi</span><div class="seg"><button data-o="res:auto">Auto</button><button data-o="res:50">50%</button><button data-o="res:75">75%</button><button data-o="res:100">100%</button></div></div></fieldset>
+<fieldset><div class="tg"><label><input type="checkbox" id="abs">ABS</label><label><input type="checkbox" id="tc">Traksi</label><label><input type="checkbox" id="esc">Stabilitas</label><label><input type="checkbox" id="sound">Suara</label></div>
+<label class="sl"><span>Countersteer</span><input type="range" id="counter" min="0" max="100" step="5"><output id="counterv"></output></label><label class="sl"><span>Peka setir</span><input type="range" id="sens" min="60" max="160" step="5"><output id="sensv"></output></label></fieldset>
+<p class="help">Cara drift: laju 50 km/jam, belokkan setir, tekan Rem tangan sebentar, lalu tahan gas. Keyboard: panah atau WASD, Spasi rem tangan, Shift kopling, C kamera, Q/E gigi, R ulang.</p></main>
+<div id="benching"><div id="bprog"></div><div id="bbox"><div id="bbar"></div></div></div>
+<section class="panel" id="result"><h1>Hasil tes FPS</h1><p>Salin lalu kirim ke chat, supaya detail map disesuaikan dengan HP ini.</p><div id="rows"></div><textarea id="rtext" readonly aria-label="Hasil tes"></textarea><button class="big" id="copy">Salin hasil</button><button class="sec" id="again">Tes lagi</button><button class="sec" id="back">Kembali</button></section>
+</div>
+<script>if(matchMedia('(pointer:coarse)').matches)document.getElementById('stage').classList.add('touch');addEventListener('error',e=>{const l=document.getElementById('load');if(l)l.textContent='Gagal memuat: '+e.message})</script>
+<script type="module" src="./js/main.js"></script></body></html>
