@@ -4,6 +4,11 @@ const G = 9.81, RPM = 60 / (2 * Math.PI);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
+/** suhu ban -> cengkeraman: dingin sedikit licin, 65-105 C terbaik, di atas itu meleleh */
+export const panas = T => T < 65 ? .94 + .06 * smooth(20, 65, T) : 1 - .13 * smooth(105, 180, T);
+/** setelan suspensi: k pegas, c peredam, a batang anti-guling */
+export const SUSP = { empuk: { k: .72, c: .82, a: .55 }, standar: { k: 1, c: 1, a: 1 }, balap: { k: 1.35, c: 1.25, a: 1.3 } };
+
 export const flatGround = { sample(x, z, out) { out.h = 0; out.nx = 0; out.ny = 1; out.nz = 0; out.mu = 1; } };
 
 export const defaultAssist = () => ({ abs: true, tc: true, esc: true, counter: 0.9, auto: true, speedSteer: true, spin: 0 });   // spin: penahan putar 0..1
@@ -30,17 +35,17 @@ export class Car {
     const old = this.wheels;
     this.wheels = [0, 1, 2, 3].map(i => {
       const front = i < 2, left = i % 2 === 0, S = spec.susp, r = front ? spec.tyre.rF : spec.tyre.rR;
-      const k = front ? S.kF : S.kR, Fz0 = m * G * (front ? b : a) / spec.wheelbase / 2;
+      const ks = setup.susp || SUSP.standar, k = (front ? S.kF : S.kR) * ks.k, Fz0 = m * G * (front ? b : a) / spec.wheelbase / 2;
       const w = {
         front, left, r, k, Fz0,
-        c: front ? S.cF : S.cR, arb: front ? S.arbF : S.arbR,
+        c: (front ? S.cF : S.cR) * ks.c, arb: (front ? S.arbF : S.arbR) * ks.a,
         x: (left ? 1 : -1) * (front ? spec.trackF : spec.trackR) / 2, z: front ? a : -b,
         mount: r - spec.cgH + 0.3, rest: 0.3 + Fz0 / k, // panjang pegas bebas
         mu: (front ? spec.tyre.muF : spec.tyre.muR) * (front ? setup.muF * grip.f : setup.muR * grip.r),
         om: 0, zx: 0, zy: 0, comp: Fz0 / k, len: 0.3, Fz: Fz0, Fx: 0, Fy: 0, kappa: 0, alpha: 0, slip: 0, slipV: 0,
-        spin: 0, steer: 0, abs: 1, ground: true, cx: 0, cy: 0, cz: 0, mug: 1,
+        spin: 0, steer: 0, abs: 1, ground: true, cx: 0, cy: 0, cz: 0, mug: 1, T: 75,
       };
-      if (old) { w.om = old[i].om; w.spin = old[i].spin; }
+      if (old) { w.om = old[i].om; w.spin = old[i].spin; w.T = old[i].T; }
       return w;
     });
   }
@@ -54,7 +59,7 @@ export class Car {
     this.gear = 1; this.shiftT = 0; this.autoWait = 0; this.steer = 0; this.tcCut = 1; this.reverse = false;
     this.we = Math.max(this.s.engine.idle, 0) / RPM; this.thr = 0; this.beta = 0; this.speed = speed; this.kph = speed * 3.6;
     this.ax = 0; this.ay = 0; this.hit = 0; this.limiter = 0; this.clutchTorque = 0; this.boost = 0;
-    for (const w of this.wheels) { w.om = speed / w.r; w.zx = w.zy = 0; w.abs = 1; }
+    for (const w of this.wheels) { w.om = speed / w.r; w.zx = w.zy = 0; w.abs = 1; w.T = 75; }
     if (speed > 0) while (this.gear < this.s.gears.length && this.rpmAt(this.gear, speed) > this.s.engine.limit * .845) this.gear++;
     if (speed > 0) this.we = Math.max(this.we, this.rpmAt(this.gear, speed) / RPM);
     this.updateR();
@@ -227,13 +232,15 @@ export class Car {
         w.zy = (w.zy + dt * Vsy) / (1 + dt * Vr / T.Ly);
         let nx = w.zx / T.Lx / set.slipX, ny = w.zy / T.Ly / set.slipY, n = Math.hypot(nx, ny);
         const lim = 9; if (n > lim) { const f = lim / n; w.zx *= f; w.zy *= f; nx *= f; ny *= f; n = lim; }
-        const mu = w.mu * g.mu * (1 - T.load * (Fn / w.Fz0 - 1));
+        const mu = w.mu * g.mu * panas(w.T) * (1 - T.load * (Fn / w.Fz0 - 1));
         const Fm = Math.max(mu, 0.3) * Fn;
         const mag = n > 1e-6 ? Fm * Math.sin(T.C * Math.atan(this.B * n)) / n : 0;
         let Fl = mag * nx, Fs = mag * ny * T.lat;
         const low = Math.exp(-Vr * 1.2);                               // peredam saat hampir berhenti
         if (low > 0.01) { Fl += 2200 * low * Vsx; Fs += 5200 * low * Vsy; const f = Math.hypot(Fl, Fs); if (f > Fm && f > 0) { Fl *= Fm / f; Fs *= Fm / f; } }
         w.Fx = Fl; w.Fy = Fs; w.kappa = w.zx / T.Lx; w.alpha = w.zy / T.Ly; w.slip = n; w.slipV = Math.hypot(Vsx, Vsy);
+        // suhu ban: naik karena gesekan & gulir, turun karena angin; aspal basah mendinginkan
+        w.T = clamp(w.T + dt * (Math.hypot(Fl, Fs) * w.slipV * 1.9e-4 + Fn * Math.abs(Vx) * 1.1e-5 - (w.T - 28) * (.012 + Math.abs(Vx) * (g.mu < .97 ? .0009 : .0006))), 20, 190);
         const roll = 0.012 * Fn * clamp(Vx, -1, 1);
         const ax = fx * (Fl - roll) + sx * Fs + g.nx * Fn, ay = fy * (Fl - roll) + sy * Fs + g.ny * Fn, az = fz * (Fl - roll) + sz * Fs + g.nz * Fn;
         Fx += ax; Fy += ay; Fz += az;

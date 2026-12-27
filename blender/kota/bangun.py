@@ -1,7 +1,7 @@
-"""Membangun satu zona dari data Overture/OpenStreetMap: python bangun.py <shibuya|ginza> <data.pkl> <papan.json> <keluaran.bin> [denah.png]
+"""Membangun satu zona dari data Overture/OpenStreetMap: python bangun.py <shibuya|ginza|odaiba> <data.pkl> <papan.json> <keluaran.bin> [denah.png]
 Sumbu game: x = kanan peta, z = bawah peta, y = atas, meter. Peta dipadatkan, jalan dilebarkan.
 Warna titik gedung = warna bahan saja; cahaya malam & bayangan matahari senja ada di dua gambar (-cahaya, -senja)."""
-import pickle, json, sys, zlib, math, numpy as np, shapely, shapely.ops; from shapely.geometry import *; from shapely.ops import unary_union, linemerge; from shapely import STRtree, affinity; from collections import defaultdict
+import pickle, json, os, sys, zlib, math, numpy as np, shapely, shapely.ops; from shapely.geometry import *; from shapely.ops import unary_union, linemerge; from shapely import STRtree, affinity; from collections import defaultdict
 from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt, map_coordinates, gaussian_filter
 ZN = sys.argv[1]; PKL, PAPAN, OUT = sys.argv[2:5]; R = np.random.default_rng(8)
 ZONA = {
@@ -10,7 +10,13 @@ ZONA = {
   # Ginza: kisi jalan diputar 49,6 derajat supaya Chuo-dori sejajar sumbu x; ujung kiri mengarah ke Tokyo Tower
   'ginza': dict(sk=.8, wil=(-345, -238, 345, 236), lebar=dict(trunk=8.6, primary=8.2, secondary=7.4), pilih={'並木通り', 'みゆき通り', '松屋通り', '銀座柳通り', '交詢社通り'}, lurus=(('x', -262), ('x', -138), ('x', 121), ('x', 383), ('y', 138)), bulat=((3, 0, 15),), pusat=(3, 0), rp=0, zebra=32, matahari=(math.pi - .06, 15), layar=3, tegak=.45,
      gaya=([2, 16, 17, 18, 15, 7, 0, 9], [15, 18, 16, 2, 17, 5, 0, 11], [10, 5, 17, 15, 4, 18, 11, 1, 16]), toko=([.05, .06, .10, .02, .01, .02, .08, .07, .02, .08, .06, .01, .14, .10, .08, .10])),
-}[ZN]; SBY = ZN == 'shibuya'; SK = ZONA['sk']; D = pickle.load(open(PKL, 'rb')); AT = json.load(open(PAPAN))
+  # Odaiba: tepi laut, data dirapikan alat/susun_odaiba.py. Lapangan = parkiran luas untuk drift; hijau = taman; laut di utara
+  'odaiba': dict(sk=.62, wil=(-420, -300, 420, 300), lebar=dict(trunk=12.5, primary=9., secondary=9.4, tertiary=7.2), pilih=(), lurus=(), bulat=((-14, -127, 14), (345, -35, 19), (-364, 251, 13), (345, 244, 13)), pusat=(-14, -127), rp=0, zebra=30, matahari=(None, 14), layar=2, tegak=.25,
+     gaya=([2, 9, 16, 7, 18, 15, 17], [2, 5, 0, 15, 18, 16], [10, 5, 1, 13, 4, 11]), toko=([.06, .05, .10, .04, .02, .02, .08, .08, .03, .08, .06, .02, .12, .10, .08, .06]),
+     lapangan=((96, 40, 304, 132),), petak=200, mono=[(-352, -122), (-231, -125), (-14, -127), (122, -127.5), (258, -128), (300, -131), (327, -142)],
+     isi=((-345, 40, -215, 130), (-345, 262, -80, 300), (-30, 262, 420, 300), (372, -120, 420, -62), (372, 100, 420, 225), (20, -108, 90, -58)),
+     pantai=[(-960, -36), (-640, -34), (-408, -58), (-398, -130), (-396, -188), (-372, -224), (-300, -236), (-150, -233), (0, -238), (150, -235), (226, -240), (244, -262), (250, -306), (320, -312), (900, -312)]),
+}[ZN]; SBY, GNZ, ODB = (ZN == v for v in ('shibuya', 'ginza', 'odaiba')); PINTU = json.load(open(__file__.rsplit('/', 1)[0] + '/dunia.json' if '/' in __file__ else 'dunia.json'))['zona'][ZN]['pintu']; SK = ZONA['sk']; D = pickle.load(open(PKL, 'rb')); AT = json.load(open(PAPAN))
 game = lambda g: affinity.affine_transform(g, [SK, 0, 0, -SK, 0, 0]); polys = lambda g: [p for p in (g.geoms if hasattr(g, 'geoms') else [g]) if p.geom_type == 'Polygon' and p.area > .01]
 WIL = box(*ZONA['wil']); PUSAT = Point(*ZONA['pusat'])                       # wilayah main (sudah berskala game: z = -utara)
 # ---------- jalan ----------
@@ -19,24 +25,31 @@ PILIH = ZONA['pilih']; jl = []
 def sejajar(s):                                       # ruas jalan kecil yang berada di garis kisi pilihan
     if s['c'] not in ('unclassified', 'residential', 'tertiary'): return False
     b = s['g'].bounds; w, h = (b[2] - b[0]) / SK, (b[3] - b[1]) / SK; c = s['g'].centroid; return any((h > w * 2 and abs(c.x / SK - v) < 17) if a == 'x' else (w > h * 2 and abs(-c.y / SK - v) < 12) for a, v in ZONA['lurus'])
+def lorong(P, a, b, w=None):                           # petak lurus di pintu, dari a m (dalam = negatif) sampai b m ke luar
+    d, k = np.array([math.sin(P['yaw']), math.cos(P['yaw'])]), w or P['w']; n = np.array([-d[1], d[0]]); o = np.array([P['x'], P['z']]); return Polygon([o + d * a - n * k, o + d * b - n * k, o + d * b + n * k, o + d * a + n * k])
+LUARP = unary_union([lorong(P, -20, 40) for P in PINTU.values()]).intersection(WIL.buffer(12, join_style='mitre')).difference(WIL); MULUT = unary_union([lorong(P, -20, 60, P['w'] + .6) for P in PINTU.values()]).difference(WIL.buffer(-2.2))
+LAUT = Polygon([*ZONA['pantai'], (900, -860), (-960, -860)]) if ODB else Polygon(); PASIR = LAUT.buffer(15).difference(LAUT.buffer(-2.5)).intersection(box(-345, -262, 222, -190)) if ODB else Polygon()      # pantai landai
 for s in darat:
     if not s['g'].intersects(WIL) or 'is_link' in s['fl'] and s['c'] != 'tertiary': continue
     w = ZONA['lebar'].get(s['c']) or (6. if s['n'] in PILIH or sejajar(s) else None)
     if w and s['g'].intersection(WIL).length > 4: jl.append((s['g'].intersection(WIL.buffer(6)), w, s))
-sumbu = unary_union([g for g, w, s in jl]); jalan = unary_union([g.buffer(w) for g, w, s in jl] + [Point(x, z).buffer(q) for x, z, q in ZONA['bulat']]); jalan = jalan.buffer(8).buffer(-8).buffer(-1.5).buffer(1.5)
-jalan = unary_union([Polygon(p.exterior, [i for i in p.interiors if Polygon(i).area > 70]) for p in polys(jalan)]); jalan = max(polys(jalan), key=lambda p: p.area).simplify(.12); jalan = jalan.intersection(WIL); jalan = max(polys(jalan), key=lambda p: p.area)
+sumbu = unary_union([g for g, w, s in jl]); jalan = unary_union([g.buffer(w) for g, w, s in jl] + [Point(x, z).buffer(q) for x, z, q in ZONA['bulat']] + [lorong(P, -26, 20) for P in PINTU.values()] + [box(*v).buffer(-6).buffer(6) for v in ZONA.get('lapangan', ())]); jalan = jalan.buffer(8).buffer(-8).buffer(-1.5).buffer(1.5)
+jalan = unary_union([Polygon(p.exterior, [i for i in p.interiors if Polygon(i).area > 70]) for p in polys(jalan)]); jalan = max(polys(jalan), key=lambda p: p.area).simplify(.12); jalan = jalan.intersection(WIL); jalan = max(polys(jalan), key=lambda p: p.area); jalan = max(polys(unary_union([jalan, LUARP.buffer(.05)])), key=lambda p: p.area)
 print('jalan', round(jalan.area), 'm2, sumbu', round(sumbu.length), 'm')
 # ---------- jalan layang & rel ----------
-tolL = [s['g'] for s in darat if s['c'] == 'motorway' and s['g'].intersects(WIL)] if SBY else [s['g'] for s in darat if s['n'] == '昭和通り' and s['g'].intersects(WIL)]      # Ginza: tol layang C1 dipindah ke atas Showa-dori
-tol = unary_union([g.intersection(WIL.buffer(60)).buffer(4.6 if SBY else 5.2) for g in tolL]).buffer(4.2).buffer(-4.2)
+tolL = [s['g'] for s in darat if s['c'] == 'motorway' and s['g'].intersects(WIL)] if SBY else [LineString(ZONA['mono'])] if ODB else [s['g'] for s in darat if s['n'] == '昭和通り' and s['g'].intersects(WIL)]      # Ginza: tol layang C1 dipindah ke atas Showa-dori
+tol = unary_union([g.intersection(WIL.buffer(60)).buffer(4.6 if SBY else 3.4 if ODB else 5.2) for g in tolL]).buffer(4.2).buffer(-4.2)
 relL = [s for s in seg if s['s'] == 'rail' and s['c'] != 'subway' and 'is_tunnel' not in s['fl'] and 'is_underground' not in s['fl'] and s['g'].intersects(box(20, -500, 200, 420)) and abs(s['g'].bounds[3] - s['g'].bounds[1]) > abs(s['g'].bounds[2] - s['g'].bounds[0]) * 1.2]
 rel = unary_union([s['g'].intersection(WIL.buffer(50)).buffer(2.4) for s in relL]).buffer(2.5).buffer(-2.5); rel = unary_union([p for p in polys(rel) if p.area > 900]) if SBY else Polygon()
 # ---------- gedung ----------
+HALANG = unary_union([lorong(P, 8, 420 if ODB or n == 'tenggara' else 70, P['w'] + 9) for n, P in PINTU.items()])      # jalur keluar menuju tol: tanpa gedung
+KORF = __file__.rsplit('/', 1)[0] + '/koridor.json'
+if os.path.exists(KORF): HALANG = unary_union([HALANG, *(Polygon(c).buffer(0) for c in json.load(open(KORF)).get(ZN, []))]).difference(WIL.buffer(-3))      # jalur jalan penghubung (tol.py)
 sisi = jalan.buffer(3.3, join_style='mitre', mitre_limit=1.5); G = []
 for b in D['building']:
     g = game(b['g']).buffer(0)
     for p in polys(g):
-        if p.distance(WIL) > 330: continue
+        if p.distance(WIL) > 330 or p.intersects(LAUT) or p.intersects(HALANG) or GNZ and (p.bounds[0] > 400 or p.bounds[1] > 345): continue
         if p.intersects(rel.buffer(1)) and p.intersection(rel).area > .35 * p.area: continue
         dekat = p.distance(jalan) < 70 and p.intersects(WIL.buffer(40)); q = p.difference(sisi).difference(rel.buffer(1.2)) if dekat else p
         for r in polys(q.buffer(-.6, join_style='mitre').buffer(.6, join_style='mitre')):
@@ -57,6 +70,7 @@ for p in polys(rel.difference(sisi.buffer(1.5)).intersection(WIL.buffer(30))):
     if p.area > 120: G.append(dict(g=shapely.geometry.polygon.orient(Polygon(p.exterior).simplify(.4), 1.), h=5.3, n='rel', a=p.area, d=0, dekat=True, tahu=True))
 # lahan kosong di data (stasiun, proyek) diisi gedung supaya jalan tidak bolong
 ada = unary_union([b['g'].buffer(1.2) for b in G]); lahan = jalan.buffer(52).intersection(WIL.buffer(10)).difference(sisi.buffer(.4)).difference(ada).difference(rel.buffer(1.4)); lahan = lahan.buffer(-3.6, join_style='mitre').buffer(3.6, join_style='mitre'); ni = 0
+lahan = lahan.difference(HALANG); lahan = lahan.intersection(unary_union([box(*v) for v in ZONA['isi']])) if ODB else lahan
 for p in polys(lahan):
     if p.area < 90: continue
     m = p.minimum_rotated_rectangle; c = list(m.exterior.coords); a = math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]); o = p.centroid; q = affinity.rotate(p, -math.degrees(a), origin=o); x0, z0, x1, z1 = q.bounds; nx, nz = max(1, round((x1 - x0) / 23)), max(1, round((z1 - z0) / 21))
@@ -70,23 +84,24 @@ G = [b for b in G if max(abs(v) for v in b['g'].bounds) < 645]          # posisi
 # tabung menara di ujung segitiga Dogenzaka/Bunkamura (posisi gedung silinder yang terkenal)
 def tabung(x, z, r, h): return dict(g=shapely.geometry.polygon.orient(Point(x, z).buffer(r, quad_segs=5), 1.), h=h, n='tabung', a=2000, d=0, dekat=True, tahu=True)
 ujung = min((b for b in G if b['dekat'] and '109' in b['n']), key=lambda b: b['g'].distance(Point(-85, 0)), default=None)
-if not SBY:                                           # dua gedung sudut perempatan utama: menara jam batu dan silinder kaca
+if GNZ:                                               # dua gedung sudut perempatan utama: menara jam batu dan silinder kaca
     s_ = min((b for b in G if b['dekat'] and b['g'].area < 160), key=lambda b: b['g'].centroid.distance(Point(-27 * SK, -25 * SK))); G.remove(s_); G.append(tabung(s_['g'].centroid.x, s_['g'].centroid.y, 7.2, 46)); JAMB = min((b for b in G if b['dekat'] and b['g'].area > 260), key=lambda b: b['g'].distance(Point(33 * SK, -28 * SK))); JAMB.update(h=30, st0=15)
 if ujung is not None: e = min(ujung['g'].exterior.coords, key=lambda p: math.hypot(p[0] + 60, p[1])); c = ujung['g'].centroid; u = np.array([c.x - e[0], c.y - e[1]]); u /= np.linalg.norm(u); G.append(tabung(e[0] + u[0] * 5.5, e[1] + u[1] * 5.5, 5.8, 36)); ujung['g'] = max(polys(ujung['g'].difference(G[-1]['g'].buffer(-.5))), key=lambda p: p.area); ujung['h'] = max(ujung['h'], 30)
 ged = unary_union([b['g'] for b in G if b['dekat']]); T = STRtree([b['g'] for b in G]); print('gedung', len(G), 'dekat', sum(b['dekat'] for b in G))
 # ---------- daerah yang bisa dilewati mobil ----------
-lapang = jalan.buffer(13).difference(ged.buffer(.25)).intersection(WIL.buffer(-1)); lapang = lapang.buffer(-1.7).buffer(1.7); lapang = unary_union([p for p in polys(lapang) if p.intersects(jalan)]); main = unary_union([jalan.buffer(3.2).difference(ged.buffer(.02)), lapang]).intersection(WIL.buffer(-1)); main = max(polys(main), key=lambda p: p.area)
+lapang = jalan.buffer(13).difference(ged.buffer(.25)).intersection(WIL.buffer(-1)); lapang = lapang.buffer(-1.7).buffer(1.7); lapang = unary_union([p for p in polys(lapang) if p.intersects(jalan)]); main = unary_union([unary_union([jalan.buffer(3.2).difference(ged.buffer(.02)), lapang]).intersection(WIL.buffer(-1)).difference(LAUT.buffer(3.5)).difference(PASIR.buffer(.7)), LUARP.buffer(.05), *(lorong(P, -20, 20).intersection(WIL.buffer(1)) for P in PINTU.values())]); main = max(polys(main), key=lambda p: p.area)
 # tiang penyangga jalan tol di median
 tiang = []; poros = LineString([(p.x, p.y) for p in [tol.intersection(LineString([(x, -500), (x, 500)])).centroid for x in np.arange(WIL.bounds[0] + 1, WIL.bounds[2] + 1, 6)] if not p.is_empty]); 
 for d in np.arange(10, poros.length, 27.):
     p = poros.interpolate(d); q = poros.interpolate(d + .5); a = math.atan2(q.y - p.y, q.x - p.x)
-    if WIL.contains(p) and p.distance(ged) > 1: tiang.append((p.x, p.y, a))
+    if WIL.contains(p) and p.distance(ged) > 1 and p.distance(MULUT) > 26 and not (ODB and (abs(p.x + 14) < 17 or abs(p.x - 122) < 15 or abs(p.x - 258) < 15 or abs(p.x + 231) < 15 or p.x > 318)): tiang.append((p.x, p.y, a))
 main = main.difference(unary_union([affinity.rotate(box(x - 1.5, z - 1.1, x + 1.5, z + 1.1), math.degrees(a), origin=(x, z)) for x, z, a in tiang]))
 # ---------- keluaran mesh ----------
 V = defaultdict(list); I = defaultdict(list)          # per bahan
 def quad(m, p, n, uv, lay, seed, col, grp):          # p: 4 titik berlawanan jarum jam dilihat dari luar
     b = len(V[m]); [V[m].append((*q, *t, *n, lay, *c, seed)) for q, t, c in zip(p, uv, col)]; I[m].append((grp, b))
-def petak(x, z): return int((x + 700) // 75) * 100 + int((z + 700) // 75)
+PT = ZONA.get('petak', 75)
+def petak(x, z): return int((x + 700) // PT) * 100 + int((z + 700) // PT)
 def acak(*a): return (hash(tuple(round(v, 2) if isinstance(v, float) else v for v in a)) & 0xffff) / 65535
 # ---------- papan & lampu ----------
 sumber = []                                          # (x, z, warna, kuat, jangkau) untuk lightmap
@@ -111,9 +126,10 @@ for bi, b in enumerate(G):
     st = (9 if r < .55 else 2) if h > 75 else (lambda Z: Z[int(r * len(Z))])(ZONA['gaya'][0 if a > 1500 else 1 if a > 480 else 2]) if b['dekat'] else [0, 9, 2, 3][int(r * 4)]
     if SBY and b['dekat'] and a < 700 and P[:, 0].mean() < -150 and P[:, 1].mean() > -40 and r < .5: st = 11 if r < .25 else 3
     if b['n'] == 'tabung': st = 7 if SBY else 17
+    if b['n'].startswith('tv'): st = 0
     st = b.get('st0', st)
     if st == 6 and (b['d'] < 230 or R.random() < .4): st = [7, 0, 12, 2, 5][int(R.random() * 5)]
-    b['st'] = st; b['warna'] = {7: (.95, .94, .92), 6: (.8, .8, .85), 12: (1, 1, 1), 13: (1, 1, 1), 15: (1.02, .97, .88), 16: (1, 1, 1), 17: (1, 1, 1), 18: (1, .98, .94)}.get(st) or tuple(np.clip(np.array([.92, .90, .87]) * (.75 + .4 * R.random()) + R.normal(0, .035, 3), .45, 1.1)); b['seed'] = int(R.integers(1, 255)); b['toko'] = None
+    b['st'] = st; b['warna'] = {7: (.95, .94, .92), 6: (.8, .8, .85), 12: (1, 1, 1), 13: (1, 1, 1), 15: (1.02, .97, .88), 16: (1, 1, 1), 17: (1, 1, 1), 18: (1, .98, .94)}.get(st) or tuple(np.clip(np.array([.92, .90, .87]) * (.75 + .4 * R.random()) + R.normal(0, .035, 3), .45, 1.1)); b['seed'] = int(R.integers(1, 255)); b['toko'] = None; b['warna'] = (.92, .97, 1.08) if b['n'].startswith('tv') else b['warna']
     for i in range(n):                                # searah: orient ccw di (x,z) -> normal luar = (dz,-dx)
         p, q = P[i], P[(i + 1) % n]; L = math.hypot(*(q - p))
         if L < .25: continue
@@ -195,7 +211,7 @@ for _, i, sudut in sorted(kand, reverse=True):
     for f in (-.3, 0, .3): cahaya(*(m + w['t'] * ww * f + no * 9), (.75, .85, 1), 2.6, 3)
 print('layar', nl)
 # ---------- lampu jalan, lampu lalu lintas, pagar, pohon ----------
-tepi = [LineString(r.coords) for p in polys(jalan) for r in (p.exterior, *p.interiors)]; lamp = []; akhir = WIL.exterior
+tepi = [LineString(r.coords) for p in polys(jalan) for r in (p.exterior, *p.interiors)]; lamp = []; akhir = WIL.exterior.difference(MULUT)
 if ujung is not None:                                 # logo menara silinder menghadap Scramble
     tb = next(b for b in G if b['n'] == 'tabung')['g'].centroid; v = np.array([2 - tb.x, -tb.y]); v /= np.hypot(*v); papanrata(tb.x + v[0] * 6.1, 24, tb.y + v[1] * 6.1, 7.4, 7.4, tuple(v), 'menara', 0, 1.1)
 def ujungwil(p, d=2.): return akhir.distance(Point(p)) < d
@@ -208,7 +224,7 @@ for ring in tepi:
         if jalan.contains(Point(*a)): n = -n; a = np.array([p.x, p.y]) + n * .7
         if ujungwil(a, 5) or not main.contains(Point(*a)) or any(math.hypot(a[0] - x, a[1] - z) < 14 for x, z, *_ in lamp): continue
         lamp.append((a[0], a[1], math.atan2(-n[0], -n[1])))
-teduh = shapely.prepared.prep(tol.buffer(1.)); teduh2 = shapely.prepared.prep(rel.buffer(1.5)); lamp = [l for l in lamp if not teduh2.contains(Point(l[0], l[1]))]
+teduh = shapely.prepared.prep(tol.buffer(1.) if not ODB else Point(9e3, 9e3).buffer(1)); teduh2 = shapely.prepared.prep(rel.buffer(1.5)); lamp = [l for l in lamp if not teduh2.contains(Point(l[0], l[1]))]
 for x, z, a in lamp:
     k = 'lampu' if not teduh.contains(Point(x, z)) else 'lampurendah'; PR(k, x, z, a); s = 1.9 if k == 'lampu' else .7; cahaya(x + math.sin(a) * s, z + math.cos(a) * s, (1, .80, .56) if (x + z) % 90 < 55 else (.86, .93, 1), 5.2, 4)
 for x, z, a in tiang: 
@@ -228,12 +244,18 @@ def garis_cat(g, w, L=None, gap=0, ke=cat):
         if l.geom_type != 'LineString' or l.length < .5: continue
         if L is None: ke.append(l.buffer(w / 2, cap_style='flat'))
         else: [ke.append(shapely.ops.substring(l, d, min(d + L, l.length)).buffer(w / 2, cap_style='flat')) for d in np.arange(0, l.length, L + gap)]
-zona = unary_union([MultiPoint(k).convex_hull.buffer(15) for k in klas] + [PUSAT.buffer(27 if SBY else 16)]); dalam = jalan.buffer(-.45)
-garis_cat(jalan.buffer(-.5).exterior.difference(zona).difference(akhir.buffer(1.5)), .15); [garis_cat(LineString(r.coords).difference(zona), .15) for r in jalan.buffer(-.5).interiors]
+zona = unary_union([MultiPoint(k).convex_hull.buffer(15) for k in klas] + [PUSAT.buffer(27 if SBY else 16)] + [box(*v).buffer(1) for v in ZONA.get('lapangan', ())]); dalam = jalan.buffer(-.45)
+garis_cat(jalan.buffer(-.5).exterior.difference(zona).difference(WIL.buffer(11.5, join_style='mitre').exterior.buffer(4)).difference(akhir.buffer(1.5)), .15); [garis_cat(LineString(r.coords).difference(zona), .15) for r in jalan.buffer(-.5).interiors]
 for g, w, s in jl:
     g = g.difference(zona)
     if s['c'] in ('trunk', 'primary'): garis_cat(g, .13, 5, 5)
     else: garis_cat(g, .14, None, 0, kuning if s['c'] == 'tertiary' and hash(s['n']) % 2 else cat) if s['c'] == 'tertiary' else garis_cat(g, .13, 4, 4)
+for P in PINTU.values():                              # marka diteruskan lurus sampai tepi luar
+    d = np.array([math.sin(P['yaw']), math.cos(P['yaw'])]); o = np.array([P['x'], P['z']]); garis_cat(LineString([o + d * 6.5, o + d * 11.5]), .13)
+for x0, z0, x1, z1 in ZONA.get('lapangan', ()):       # petak parkir di sekeliling lapangan
+    for x in np.arange(x0 + 14, x1 - 13, 2.7):
+        for z, s in ((z0 + 1.2, 1), (z1 - 1.2, -1)):
+            if jalan.buffer(-1).contains(Point(x, z + s * .5)): cat.append(box(x - .06, min(z, z + s * 5.2), x + .06, max(z, z + s * 5.2)))
 def zebra(p, d, lebar=3.6):                           # p titik, d arah laju
     n = np.array([-d[1], d[0]]); ln = LineString([p - n * 30, p + n * 30]).intersection(jalan.buffer(-.3)); ln = min((l for l in (ln.geoms if hasattr(ln, 'geoms') else [ln]) if l.length > 1), key=lambda l: l.distance(Point(*p)), default=None)
     if ln is None or ln.length > 34 or ln.distance(Point(*p)) > 2: return False
@@ -271,12 +293,14 @@ for l in (batas.geoms if hasattr(batas, 'geoms') else [batas]):
     k = max(1, round(l.length / 2)); 
     for i in range(k):
         p = np.array(l.interpolate((i + .5) / k, normalized=True).coords[0]); q = np.array(l.interpolate(min(1, (i + .6) / k), normalized=True).coords[0]); t = q - p; a = math.atan2(t[0], t[1]) - math.pi / 2
-        if ujungwil(p, 1.8): PR('beton', *p, a) 
+        if not WIL.buffer(9, join_style='mitre').contains(Point(*p)) and MULUT.buffer(1).contains(Point(*p)): continue
+        if LAUT.distance(Point(*p)) < 5: PR('pagar', *p, a, .10) if i % 1 == 0 else None
+        elif ujungwil(p, 1.8): PR('beton', *p, a) 
         else: PR('pagar', *p, a, .10)
 for g, w, s in jl:                                    # panah belok di ujung jalan yang ditutup
     for l in (g.geoms if hasattr(g, 'geoms') else [g]):
         for c in (l.coords[0], l.coords[-1]):
-            if ujungwil(c, 7): v = np.array([-c[0], -c[1]]); e = min([(abs(c[0] - WIL.bounds[0]), (1, 0)), (abs(c[0] - WIL.bounds[2]), (-1, 0)), (abs(c[1] - WIL.bounds[1]), (0, 1)), (abs(c[1] - WIL.bounds[3]), (0, -1))])[1]; [papanrata(np.clip(c[0], *np.array(WIL.bounds)[[0, 2]]) + e[1] * o + e[0] * .5, .95, np.clip(c[1], *np.array(WIL.bounds)[[1, 3]]) + e[0] * o + e[1] * .5, 1.5, 1.5, e, 'panah', 0, 1.6) for o in (-4, 0, 4)]
+            if ujungwil(c, 7) and MULUT.distance(Point(*c)) > 8: v = np.array([-c[0], -c[1]]); e = min([(abs(c[0] - WIL.bounds[0]), (1, 0)), (abs(c[0] - WIL.bounds[2]), (-1, 0)), (abs(c[1] - WIL.bounds[1]), (0, 1)), (abs(c[1] - WIL.bounds[3]), (0, -1))])[1]; [papanrata(np.clip(c[0], *np.array(WIL.bounds)[[0, 2]]) + e[1] * o + e[0] * .5, .95, np.clip(c[1], *np.array(WIL.bounds)[[1, 3]]) + e[0] * o + e[1] * .5, 1.5, 1.5, e, 'panah', 0, 1.6) for o in (-4, 0, 4)]
 # isi trotoar: mesin jual otomatis, pohon, tiang listrik, kotak, motor
 for i, w in enumerate(dinding):
     if i in tampak and w['depan'] and w['L'] > 5 and R.random() < .22: s = w['p'] + w['t'] * (.9 + R.random()); PR('vending', *(s + w['n'] * .45), math.atan2(w['n'][0], w['n'][1]), .1); cahaya(*(s + w['n'] * 1.4), (.85, .95, 1), .7, 1)
@@ -290,12 +314,13 @@ for ring in tepi:
         p = ring.interpolate(d); q = ring.interpolate(d + .3); t = np.array([q.x - p.x, q.y - p.y]); t /= np.hypot(*t) + 1e-9; n = np.array([-t[1], t[0]]); a = np.array([p.x, p.y]) + n * 1.; 
         if jalan.contains(Point(*a)): a = np.array([p.x, p.y]) - n * 1.
         if np.hypot(*(lp - a).T).min() < 4 or zona.contains(Point(*a)) or not main.contains(Point(*a)) or teduh.contains(Point(*a)) or teduh2.contains(Point(*a)) or ujungwil(a, 6): continue
+        if ODB: PR('palem' if a[1] < -150 or abs(a[1] + 30) < 40 else 'pohon', *a, R.random() * 6.28, .1, .9 + .35 * R.random()) if R.random() < .55 else None; continue
         koen = (a[0] < 60 and a[1] < -150) or a[0] > 120 if SBY else True
         if koen and R.random() < .7: PR('pohon' if SBY or abs(a[1]) > 24 and R.random() < .6 else 'yanagi', *a, R.random() * 6.28, .1, .85 + .35 * R.random())
         elif not SBY and R.random() < .5: PR('pot', *a, math.atan2(n[0], n[1]), .1)
         elif R.random() < .16: PR('kotak', *a, math.atan2(n[0], n[1]), .1)
 for g, w, s in jl:
-    if s['c'] != 'tertiary' or g.length < 40: continue
+    if s['c'] != 'tertiary' or g.length < 40 or ODB: continue
     for l in (g.geoms if hasattr(g, 'geoms') else [g]):
         if l.centroid.x > -60: continue
         prev = None
@@ -319,12 +344,36 @@ for g, w, s in jl:
             if R.random() > .20: continue
             a, c = (np.array(l.interpolate(v).coords[0]) for v in (d, d + 1)); dd = (c - a) / np.hypot(*(c - a)); n = np.array([dd[1], -dd[0]]); r = LineString([a, a + n * 25]).intersection(jalan); r = r if r.geom_type == 'LineString' else min(r.geoms, key=lambda q: q.distance(Point(*a)))
             e = a + n * (r.length - 1.25)
-            if r.length > 5.6 and not zona.contains(Point(*e)) and not ujungwil(e, 14) and jalan.buffer(-1).contains(Point(*e)) and all(math.hypot(*(e - q)) > 7 for q in par) and (rel.is_empty or Point(*e).distance(rel) > 3): par.append(e); PR(str(R.choice(['taksi', 'van', 'taksi'])), *e, math.atan2(dd[0], dd[1]))
+            if r.length > 5.6 and not zona.contains(Point(*e)) and not ujungwil(e, 14) and MULUT.distance(Point(*e)) > 14 and jalan.buffer(-1).contains(Point(*e)) and all(math.hypot(*(e - q)) > 7 for q in par) and (rel.is_empty or Point(*e).distance(rel) > 3): par.append(e); PR(str(R.choice(['taksi', 'van', 'taksi'])), *e, math.atan2(dd[0], dd[1]))
+# lajur lalu lintas; mobil parkir yang menutup lajur dibuang
+sys.path.insert(0, __file__.rsplit('/', 1)[0] if '/' in __file__ else '.'); import jalur as jalur_; JL = jalur_.bangun(jalan.difference(ged.buffer(.3)), PINTU, zb, tiang); gjl = unary_union([LineString([(JL['t'][2 * i] / 100, JL['t'][2 * i + 1] / 100) for i in range(o, o + n)]) for o, n, *_ in JL['l']]) if JL['l'] else Point(1e6, 1e6)
+for k in ('taksi', 'van'): props[k][:] = [q for q in props[k] if affinity.rotate(box(q[0] - .95, q[2] - 2.3, q[0] + .95, q[2] + 2.3), -math.degrees(q[3]), origin=(q[0], q[2])).distance(gjl) > 1.3]
 main = main.difference(unary_union([affinity.rotate(box(x - .95, z - 2.3, x + .95, z + 2.3), -math.degrees(a), origin=(x, z)) for k in ('taksi', 'van') for x, y, z, a, s in props[k]]))
 for k, r in (('vending', .55), ('kotak', .45)): main = main.difference(unary_union([Point(x, z).buffer(r, quad_segs=2) for x, y, z, a, s in props[k]])) if props[k] else main
 for k, (hx, hz) in UK.items():
+    props[k][:] = [q for q in props[k] if Point(q[0], q[2]).distance(gjl) > 1.3 + max(hx, hz)]      # jangan di lajur
     if props[k]: main = main.difference(unary_union([affinity.rotate(box(x - hx, z - hz, x + hx, z + hz), -math.degrees(a), origin=(x, z)) for x, y, z, a, s in props[k]]))
+pj_ = box(*WIL.buffer(12, join_style='mitre').bounds).difference(main); tipis = pj_.difference(pj_.buffer(-.8).buffer(.8)); main = main.difference(unary_union([p.buffer(.28, quad_segs=2) for p in polys(tipis) if p.area > .05]))      # sudut lancip & benda ramping ditebalkan supaya mobil tidak tersangkut
 main = max(polys(main), key=lambda p: p.area)
+# ---------- Odaiba: pantai, taman, bianglala, gedung TV ----------
+if ODB:
+    darat_ = box(BX0, BZ0, BX1, BZ1).difference(LAUT).difference(PASIR)
+    for d in np.arange(4, 640, 11.):                  # palem & lampu rendah di tepi pasir, perahu di teluk
+        o = LineString(ZONA['pantai'][5:11]).interpolate(d); a = np.array([o.x + R.normal(0, .8), o.y + 16.6 + R.normal(0, .5)])
+        if main.distance(Point(*a)) > .6 and jalan.distance(Point(*a)) > 5: PR('palem', *a, R.random() * 6.28, .05, .95 + .4 * R.random())
+    for x, z, a in ((-250, -272, 1.4), (-120, -285, 1.9), (40, -268, 1.2), (150, -292, 1.7), (-330, -262, 2.6), (205, -275, .4), (290, -345, 1.5), (420, -350, 1.2)): PR('perahu', x, z, a, -2.85)
+    PR('bianglala', 262., 186., 0., 52.); PR('bianglalakaki', 262., 186., 0., .05); PR('bolatv', -112., -83., 0., 93.)
+    kebun = darat_.difference(jalan.buffer(4.5)).difference(ged.buffer(3)).difference(LAUT.buffer(18)).difference(box(236, 172, 288, 200)).intersection(jalan.buffer(34)); nk = 0; tk = []
+    for _ in range(4200):
+        a = np.array([R.uniform(-420, 420), R.uniform(-230, 300)]); q = Point(*a)
+        if nk < 330 and kebun.contains(q) and MULUT.distance(q) > 8 and HALANG.distance(q) > 2 and all(math.hypot(*(a - t)) > 7.5 for t in tk): tk.append(a); nk += 1; PR('palem' if a[1] < -150 and R.random() < .6 else 'pohon', *a, R.random() * 6.28, .05, .8 + .6 * R.random())
+    for x in np.arange(130, 290, 34.): cahaya(x, 60, (1, .9, .75), 3.2, 4); cahaya(x, 112, (.86, .93, 1), 3.2, 4)
+    tw = petak(-64, -83); PK = (176, 180, 188)
+    for y0, h in ((30, 6.5), (47, 6.5), (77, 7.5)):    # jembatan & rangka antara dua menara
+        for s_ in (1, -1): kotakpolos(-112, y0, -83 + s_ * 1., 48.4, h, 8, (0, s_), PK, 0, tw)
+    for x in (-124, -100):
+        for s_ in (1, -1): kotakpolos(x, 17, -83 + s_ * 7., 2.2, 69, 2.2, (0, s_), PK, 14, tw)
+    mainx = [affinity.rotate(box(x - .3, z - .3, x + .3, z + .3), 0) for k in ('palem',) for x, y, z, a, s in props[k]]
 # ---------- peta cahaya ----------
 def raster(g, w, h, x0, z0, sx, sz):
     im = Image.new('L', (w, h)); d = ImageDraw.Draw(im); f = lambda r: [((x - x0) / sx, (z - z0) / sz) for x, z in r.coords]
@@ -347,14 +396,14 @@ ld = distance_transform_edt(~mk) * px; ao = .55 + .45 * np.clip(ld / 2.2, 0, 1);
 # bayangan palsu: gelap di kaki benda (malam) + bayangan matahari senja, semuanya dipanggang ke gambar
 def kotakp(k, hx, hz): return [affinity.rotate(box(x - hx, z - hz, x + hx, z + hz), -math.degrees(a), origin=(x, z)) for x, y, z, a, s in props[k]]
 kaki = np.zeros((LM, LM), 'f4')
-for g_, q_, sg_ in ((kotakp('taksi', .95, 2.25) + kotakp('van', .95, 2.35), .80, 1.3), (kotakp('vending', 1.2, .5) + kotakp('kotak', .5, .3) + kotakp('sampah', 1.3, .4) + kotakp('pot', 1., .35) + kotakp('sepeda', .9, 1.1) + kotakp('beton', 1., .35), .62, 1.1), ([Point(x, z).buffer(1.9 * s) for k in ('pohon', 'yanagi') for x, y, z, a, s in props[k]], .34, 3.), ([Point(x, z).buffer(.32) for k in ('lampu', 'lampurendah', 'tianglistrik', 'sinyal') for x, y, z, *_ in props[k]], .5, .8)):
+for g_, q_, sg_ in ((kotakp('taksi', .95, 2.25) + kotakp('van', .95, 2.35), .80, 1.3), (kotakp('vending', 1.2, .5) + kotakp('kotak', .5, .3) + kotakp('sampah', 1.3, .4) + kotakp('pot', 1., .35) + kotakp('sepeda', .9, 1.1) + kotakp('beton', 1., .35), .62, 1.1), ([Point(x, z).buffer(1.9 * s) for k in ('pohon', 'yanagi', 'palem') for x, y, z, a, s in props[k]], .34, 3.), ([Point(x, z).buffer(.32) for k in ('lampu', 'lampurendah', 'tianglistrik', 'sinyal') for x, y, z, *_ in props[k]], .5, .8)):
     if g_: kaki = np.maximum(kaki, np.clip(gaussian_filter(raster(unary_union(g_), LM, LM, BX0, BZ0, px, pz).astype('f4'), sg_) * 1.15, 0, 1) * q_)
 lm *= (1 - kaki)[..., None]
 def tinggi_(benda):
     H_ = np.zeros((LM, LM), 'f4')
     for b in sorted(G, key=lambda b: b['top']): m = raster(b['g'].intersection(box(BX0, BZ0, BX1, BZ1)), LM, LM, BX0, BZ0, px, pz) if b['g'].intersects(box(BX0, BZ0, BX1, BZ1)) else None; H_ = np.where(m, np.maximum(H_, b['top'] + 1), H_) if m is not None else H_
     H_ = np.where(raster(tol.intersection(WIL.buffer(45)), LM, LM, BX0, BZ0, px, pz), np.maximum(H_, 13.3), H_); H_ = np.where(raster(rel, LM, LM, BX0, BZ0, px, pz), np.maximum(H_, 7.5), H_) if not rel.is_empty else H_
-    for g_, h in ((kotakp('taksi', .8, 2.1), 1.5), (kotakp('van', .82, 2.25), 1.9), (kotakp('vending', 1.2, .4), 1.9), (kotakp('sepeda', .6, .9), .8), (kotakp('pot', .9, .25), .8), (kotakp('beton', .95, .2), .8), (kotakp('pagar', .95, .12), .75), ([Point(x, z).buffer(1.55 * s) for k in ('pohon', 'yanagi') for x, y, z, a, s in props[k]], 4.6), ([Point(x, z).buffer(.26) for k in ('lampu', 'tianglistrik') for x, y, z, *_ in props[k]], 7.4)):
+    for g_, h in ((kotakp('taksi', .8, 2.1), 1.5), (kotakp('van', .82, 2.25), 1.9), (kotakp('vending', 1.2, .4), 1.9), (kotakp('sepeda', .6, .9), .8), (kotakp('pot', .9, .25), .8), (kotakp('beton', .95, .2), .8), (kotakp('pagar', .95, .12), .75), ([Point(x, z).buffer(1.55 * s) for k in ('pohon', 'yanagi', 'palem') for x, y, z, a, s in props[k]], 4.6), ([Point(x, z).buffer(.26) for k in ('lampu', 'tianglistrik') for x, y, z, *_ in props[k]], 7.4)):
         if benda and g_: H_ = np.where(raster(unary_union(g_), LM, LM, BX0, BZ0, px, pz), np.maximum(H_, h), H_)
     return H_
 def geser_(A, dx, dz): B = np.zeros_like(A); sx, sz = int(round(dx)), int(round(dz)); B[max(0, -sz):LM - max(0, sz), max(0, -sx):LM - max(0, sx)] = A[max(0, sz):LM + min(0, sz), max(0, sx):LM + min(0, sx)] if abs(sx) < LM and abs(sz) < LM else 0; return B
@@ -420,6 +469,16 @@ for b in G:                                           # isi atap yang kelihatan 
     if b['dekat'] and b['lt'] and b['top'] < 60 and b['g'].distance(jalan) < 30 and b['n'] not in ('rel', 'tabung'):
         c = b['g'].representative_point(); r = R.random(); k = 'tandon' if r < .35 else 'antena' if r < .6 else 'ruangatap' if r < .85 else None
         if k: PR(k, c.x, c.y, float(R.integers(0, 4)) * 1.57, b['top'])
+def terlihat(x, z, ys, jr=150):                       # ada titik jalan yang benar-benar bisa melihat benda ini?
+    for t in TT[np.argsort(((TT - (x, z)) ** 2).sum(1))]:
+        if math.hypot(t[0] - x, t[1] - z) > jr: return False
+        for y in ys:
+            a = Vector((t[0], 2., t[1])); v = Vector((x, y, z)) - a; h = bvh.ray_cast(a, v.normalized(), v.length)
+            if h[0] is None or h[3] > v.length - 1.6: return True
+    return False
+TT = np.array(titik); nb = sum(len(props[k]) for k in ('tandon', 'antena', 'ruangatap', 'tangga', 'ac'))
+for k, dy in (('tandon', (3.8,)), ('antena', (9., 5.)), ('ruangatap', (2.9,)), ('tangga', (4., 13.))): props[k] = [p for p in props[k] if terlihat(p[0], p[2], [p[1] + d for d in dy], 95 if k == 'tangga' else 170)]
+print('perabot atap & tangga', nb, '->', sum(len(props[k]) for k in ('tandon', 'antena', 'ruangatap', 'tangga', 'ac')))
 # ---------- jalan tol layang & jembatan rel ----------
 def deck(poly, y0, y1, tint, lay_s, bawah=(1, 1, 1), m='kota', par=1.1):
     for p in polys(poly):
@@ -449,12 +508,23 @@ def segitiga(g, y):
             c = list(t.exterior.coords)[:3]; k = len(v); c = c if (c[1][0] - c[0][0]) * (c[2][1] - c[0][1]) - (c[1][1] - c[0][1]) * (c[2][0] - c[0][0]) < 0 else c[::-1]; v += [(x, y, z) for x, z in c]; f.append((k, k + 1, k + 2))
     return np.array(v, 'f4').reshape(-1, 3), np.array(f, 'u4').reshape(-1, 3)
 def lasv(v, f): u, i = np.unique(np.round(v, 3), axis=0, return_inverse=True); return u.astype('f4'), i.reshape(-1)[f].astype('u4')
-dekatj = box(BX0 + 1, BZ0 + 1, BX1 - 1, BZ1 - 1).intersection(jalan.buffer(46)); trot = dekatj.difference(jalan.buffer(.22)).difference(ged.buffer(-.4)); TR = lasv(*segitiga(trot.simplify(.05), .10)); kerb = jalan.buffer(.22).difference(jalan); kv, kf = segitiga(kerb, .10); sv, sf = [], []
+dekatj = box(BX0 + 1, BZ0 + 1, BX1 - 1, BZ1 - 1).intersection(jalan.buffer(46)); trot = (dekatj if not ODB else dekatj.intersection(unary_union([jalan.buffer(9), ged.buffer(9)])).difference(LAUT)).difference(jalan.buffer(.22)).difference(ged.buffer(-.4)); TR = lasv(*segitiga(trot.simplify(.05), .10)); kerb = jalan.buffer(.22).difference(jalan); kv, kf = segitiga(kerb, .10); sv, sf = [], []
 for r in tepi:
     C = np.array(r.coords)
     for a, b in zip(C, C[1:]): k = len(sv); sv += [(a[0], 0, a[1]), (b[0], 0, b[1]), (b[0], .10, b[1]), (a[0], .10, a[1])]; sf += [(k, k + 1, k + 2), (k, k + 2, k + 3)]
 KB = lasv(np.vstack([kv, np.array(sv, 'f4')]), np.vstack([kf, np.array(sf, 'u4') + len(kv)])); ubin = unary_union([jalan.buffer(1.9).difference(jalan.buffer(1.6))]).difference(ged).intersection(box(BX0 + 1, BZ0 + 1, BX1 - 1, BZ1 - 1)); UB = lasv(*segitiga(ubin.simplify(.05), .112))
 CT = lasv(*segitiga(unary_union(cat).intersection(jalan).simplify(.01), .012)); KN = lasv(*segitiga(unary_union(kuning).intersection(jalan).simplify(.01), .012)); print('marka', len(CT[1]), 'trotoar', len(TR[1]))
+GR = {}
+if ODB:                                               # tanah tidak satu bidang: darat (aspal dasar) minus laut, taman, pantai landai, tembok laut. Muka air y = -2.6
+    tr_ = trot.simplify(.05); hijau = darat_.difference(jalan.buffer(.3)).difference(tr_).difference(ged.buffer(-.4)); pv, pf = segitiga(PASIR.segmentize(12), 0.); pv[:, 1] = [min(.05, .05 - 2.95 * (1 - (LAUT.distance(Point(x, z)) if not LAUT.contains(Point(x, z)) else -LAUT.exterior.distance(Point(x, z))) / 15)) for x, _, z in pv]
+    GR = {'darat': lasv(*segitiga(darat_.simplify(.03), 0.)), 'rumput': lasv(*segitiga(hijau.buffer(.05).simplify(.08), .085)), 'pasir': lasv(pv, pf)}; sv, sf = [], []
+    TB = darat_.boundary.difference(box(BX0, BZ0, BX1, BZ1).exterior.buffer(.1)).segmentize(8)
+    for l in (TB.geoms if hasattr(TB, 'geoms') else [TB]):
+        C = np.array(l.coords)
+        for a, b in zip(C, C[1:]):
+            if LAUT.distance(Point(*((a + b) / 2))) > 14.8: continue
+            k = len(sv); sv += [(a[0], .09, a[1]), (b[0], .09, b[1]), (b[0], -3.2, b[1]), (a[0], -3.2, a[1])]; sf += [(k, k + 1, k + 2), (k, k + 2, k + 3), (k, k + 2, k + 1), (k, k + 3, k + 2)]
+    GR['tembok'] = lasv(np.array(sv, 'f4'), np.array(sf, 'u4')); print({k: len(v[1]) for k, v in GR.items()})
 # ---------- peta jarak untuk tabrakan ----------
 RS = .5; gw, gh = int((BX1 - BX0) / RS), int((BZ1 - BZ0) / RS); q = 2
 def sdf(g): m = raster(g, gw * q, gh * q, BX0, BZ0, RS / q, RS / q); d = (distance_transform_edt(m) - distance_transform_edt(~m)) * RS / q; d = d.reshape(gh, q, gw, q).mean((1, 3)); return np.clip(np.round(128 + d * 16), 0, 255).astype('u1')      # 1/16 m, positif = di dalam
@@ -462,19 +532,21 @@ SDM, SDJ = sdf(main), sdf(jalan)
 # ---------- kereta ----------
 kereta = []
 if SBY: rl = max((s['g'] for s in relL), key=lambda g: g.intersection(WIL).length); rl = rl.intersection(WIL.buffer(200)); rl = max(rl.geoms, key=lambda g: g.length) if hasattr(rl, 'geoms') else rl; kereta = [[round(p.x, 1), round(p.y, 1)] for p in (rl.interpolate(d) for d in np.arange(0, rl.length, 8))]
+if ODB: rl = LineString([(-560, -240), (-440, -165), *ZONA['mono'], (338, -170), (345, -310), (345, -420)]); kereta = [[round(p.x, 1), round(p.y, 1)] for p in (rl.interpolate(d) for d in np.arange(0, rl.length, 8))]
 # ---------- kemas ----------
 grp_id = {}; bufs, meta, raw, off = {}, {}, [], 0
 def put(n, a):
     global off; b = a.tobytes(); b += b'\0' * (-len(b) % 4); meta[n] = [off, len(a.reshape(-1)), str(a.dtype)]; raw.append(b); off += len(b)
-hdr = dict(batas=[BX0, BZ0, BX1, BZ1], grid=[gw, gh, RS], m={})
+hdr = dict(batas=[BX0, BZ0, BX1, BZ1], grid=[gw, gh, RS], m={}); hdr['jalur'] = JL
 for m in ('kota', 'toko', 'papan'):
     A = np.array(V[m], 'f8'); n = len(A); g4 = np.array([g for g, b in I[m]]); b0 = np.array([b for g, b in I[m]]); o = np.argsort(g4, kind='stable'); A = A[(b0[o][:, None] + np.arange(4)).reshape(-1)]; g4 = g4[o]; assert np.abs(A[:, :3]).max() < 655, m; put(m + '_p', np.round(A[:, :3] * 50).astype('<i2')); put(m + '_u', (np.round(A[:, 3:5] * (128 if m != 'papan' else 32767)) if m != 'papan' else np.round(A[:, 3:5] * 65535)).astype('<i2' if m != 'papan' else '<u2')); put(m + '_n', np.c_[np.round(A[:, 5:8] * 127), A[:, 8]].astype('i1')); put(m + '_c', A[:, 9:13].astype('u1')); u, s, c = np.unique(g4, return_index=True, return_counts=True); hdr['m'][m] = dict(nq=len(g4), grup=[[int(a), int(b), int(d)] for a, b, d in zip(u, s, c)])
-for n, (v, f) in dict(trotoar=TR, kerb=KB, ubin=UB, cat=CT, kuning=KN).items(): put(n + '_p', np.round(v * [50, 1000, 50]).astype('<i2')); put(n + '_i', f.astype('<u4').reshape(-1))
+for n, (v, f) in dict(trotoar=TR, kerb=KB, ubin=UB, cat=CT, kuning=KN, **GR).items(): put(n + '_p', np.round(v * [50, 1000, 50]).astype('<i2')); put(n + '_i', f.astype('<u4').reshape(-1))
 put('sdm', SDM); put('sdj', SDJ)
 gl = [sorted({dinding[i].get('g', 0) for i in s}) for s in lihat]; hdr['lihat'] = [[round(x, 1), round(z, 1), g] for (x, z), g in zip(titik, gl)]; hdr['props'] = props; hdr['kereta'] = kereta; hdr['tiang'] = [[round(v, 2) for v in t] for t in tiang]; hdr['buf'] = meta; hdr['rek'] = [[(x + 2) / 2048, (y + 2) / 2048, (w - 4) / 2048, (h - 4) / 2048] for x, y, w, h, g in (AT[f'r{i}'] for i in range(12))]
 # titik mulai: di Dogenzaka menghadap Scramble
-sp = np.array([-62., 1.] if SBY else [96., 0.]); sp = np.array(shapely.ops.nearest_points(sumbu, Point(*sp))[0].coords[0]); hdr['mulai'] = [round(sp[0], 1), round(sp[1] + (3. if SBY else -2.), 1), 1.5708 if SBY else -1.5708]; hdr['matahari'] = SUR
-if not SBY: c = min(JAMB['g'].exterior.coords, key=lambda c: math.hypot(c[0] - 3, c[1])); v = np.array(JAMB['g'].centroid.coords[0]) - np.array(c[:2]); v = np.array(c[:2]) + v / np.hypot(*v) * 4.6; hdr['props']['jamkota'] = [(round(v[0], 1), round(JAMB['top'] + .6, 1), round(v[1], 1), 0., 1.)]; hdr['props']['menara'] = [(-640., 0., -6., .55, .92)]
+sp = np.array([-62., 1.] if SBY else [-180., -26.] if ODB else [96., 0.]); sp = np.array(shapely.ops.nearest_points(sumbu, Point(*sp))[0].coords[0]); hdr['mulai'] = [round(sp[0], 1), round(sp[1] + (3. if SBY else -5. if ODB else -2.), 1), 1.5708 if SBY or ODB else -1.5708]; hdr['matahari'] = SUR; hdr['pintu'] = PINTU
+if ODB: hdr['laut'] = [[[round(x, 1), round(z, 1)] for x, z in LAUT.exterior.coords[:-1]]]; hdr['keretay'] = 12.2; hdr['kabut'] = .0030
+if GNZ: c = min(JAMB['g'].exterior.coords, key=lambda c: math.hypot(c[0] - 3, c[1])); v = np.array(JAMB['g'].centroid.coords[0]) - np.array(c[:2]); v = np.array(c[:2]) + v / np.hypot(*v) * 4.6; hdr['props']['jamkota'] = [(round(v[0], 1), round(JAMB['top'] + .6, 1), round(v[1], 1), 0., 1.)]; hdr['props']['menara'] = [(-640., 0., -6., .55, .92)]
 def js(o): return float(o) if isinstance(o, np.floating) else int(o) if isinstance(o, np.integer) else str(o)
 j = json.dumps(hdr, separators=(',', ':'), default=js).encode(); j += b' ' * (-(len(j) + 4) % 4); z = zlib.compress(len(j).to_bytes(4, 'little') + j + b''.join(raw), 9); open(OUT, 'wb').write(z)
 print({m: v['nq'] * 2 for m, v in hdr['m'].items()}, 'segitiga;', {k: len(v) for k, v in props.items()}, 'grup rata2 tampak', np.mean([len(g) for g in gl]).round(1), '/', len(hdr['m']['kota']['grup']), ';', len(z) // 1024, 'KB')

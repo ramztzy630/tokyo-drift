@@ -1,0 +1,8 @@
+// Kemas GLB mobil dengan Draco (nama node, material, warna titik tetap). node alat/kemas_glb.mjs model/x.glb ... ; berkas yang sudah Draco dilewati
+import { NodeIO, PropertyType } from '@gltf-transform/core'; import { ALL_EXTENSIONS, KHRDracoMeshCompression } from '@gltf-transform/extensions'; import { weld, prune, dedup } from '@gltf-transform/functions'; import draco3d from 'draco3dgltf'; import { statSync, copyFileSync } from 'fs';
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule(), 'draco3d.encoder': await draco3d.createEncoderModule() });
+for (const f of process.argv.slice(2)) {
+  const t = Date.now(), a = statSync(f).size, d = await io.read(f), R = d.getRoot(), n0 = R.listNodes().map(n => n.getName()).sort().join(), hitung = () => R.listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((q, p) => q + (p.getIndices()?.getCount() || p.getAttribute('POSITION').getCount()) / 3, 0), 0), s0 = hitung(); if (R.listExtensionsUsed().some(e => e.extensionName === 'KHR_draco_mesh_compression')) { console.log(f, 'sudah Draco'); continue; }
+  await d.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR] }), weld()); d.createExtension(KHRDracoMeshCompression).setRequired(true).setEncoderOptions({ method: KHRDracoMeshCompression.EncoderMethod.EDGEBREAKER, encodeSpeed: 3, decodeSpeed: 5, quantizationVolume: 'mesh', quantizationBits: { POSITION: 14, NORMAL: 10, COLOR: 8, TEX_COORD: 12, GENERIC: 12 } });
+  if (R.listNodes().map(n => n.getName()).sort().join() !== n0) throw new Error('nama node berubah'); await io.write(f, d); console.log(f, `${(a / 1e6).toFixed(2)} -> ${(statSync(f).size / 1e6).toFixed(2)} MB, ${s0 | 0} segitiga, ${Date.now() - t} ms`);
+}

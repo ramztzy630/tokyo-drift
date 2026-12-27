@@ -35,7 +35,7 @@ Cara supaya tetap bagus:
 - **Tekstur KTX2 (ASTC di HP):** jauh lebih hemat memori daripada PNG/JPG.
 - **Aspal basah palsu:** pantulan dari cubemap dan tekstur neon terbalik, bukan ray tracing.
 - **LOD, instancing, gabung mesh:** gedung jauh jadi kotak bertekstur; tiang, pohon, dan pagar digambar sekali jalan.
-- **Tanpa efek layar penuh yang berat:** glow neon memakai sprite, bukan bloom.
+- **Bloom kecil saja:** pendar lampu dihitung di gambar beresolusi rendah dan bisa dimatikan di pengaturan.
 
 ## 3. Mobil
 
@@ -142,7 +142,9 @@ Kalau satu fase belum lulus, tidak lanjut ke fase berikutnya.
 | Blender 5.3.1 headless, ekspor GLB | Berhasil |
 | Bake cahaya di CPU | Berhasil, 44 detik untuk scene uji 1024 px / 64 sampel. Layak, tapi map harus di-bake per petak |
 | Data jalan dan gedung Tokyo | Berhasil untuk keempat zona |
-| FPS di Infinix | Arena sekitar 80-90 FPS. Shibuya dan Ginza **belum** diukur |
+| FPS di Infinix | Arena sekitar 80-90 FPS (fase awal). Dunia gabungan **belum** diukur |
+| Beban saat melaju 0-198 km/jam | 100-113 draw call, 209-242 ribu segitiga dengan lalu lintas, tidak ada tekstur atau shader baru |
+| Download awal | Sekitar 29 MB, seluruh dunia sekaligus |
 
 ## 10. Risiko
 

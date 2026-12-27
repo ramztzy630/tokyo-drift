@@ -1,12 +1,12 @@
 // Memuat mobil hasil Blender (blender/ekspor.py) dan memasangnya ke fisika.
 import * as THREE from '../vendor/three.module.js';
-import { GLTFLoader } from '../vendor/GLTFLoader.js'; import { JAM } from './jam/index.js';
+import { GLTFLoader } from '../vendor/GLTFLoader.js'; import { JAM } from './jam/index.js'; import { draco } from './aset.js';
 
 export async function loadCar(env, spec, onProgress) {
   const r = await fetch(new URL(`../model/${spec.id}.glb`, import.meta.url)); if (!r.ok) throw new Error('model ' + spec.nama + ' tidak ditemukan');
   const total = +r.headers.get('content-length') || 4e6, parts = []; let got = 0; const rd = r.body.getReader();
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total)); }
-  const buf = await new Blob(parts).arrayBuffer(), gltf = await new Promise((ok, no) => new GLTFLoader().register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img' }; }).parse(buf, '', ok, no));
+  const buf = await new Blob(parts).arrayBuffer(), gltf = await new Promise((ok, no) => new GLTFLoader().setDRACOLoader(draco).register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img' }; }).parse(buf, '', ok, no));
   return assemble(gltf.scene, env, spec);
 }
 
@@ -22,7 +22,7 @@ function assemble(src, env, spec) {
   src.traverse(o => { if (o.isMesh && o.material.map) { o.material.map.anisotropy = 4; tex[o.name.split('__')[1]] = o.material.map; } });
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 288; const gtex = new THREE.CanvasTexture(cv); gtex.flipY = false; gtex.colorSpace = THREE.SRGBColorSpace; gtex.generateMipmaps = false; gtex.minFilter = THREE.LinearFilter;
   const M = {
-    cat: std({ metalness: .42, roughness: .24, envMapIntensity: 1.25 }), piano: std({ metalness: .1, roughness: .07, envMapIntensity: 1.5 }), karbon: std({ map: tex.karbon, metalness: .25, roughness: .36, envMapIntensity: .9 }),
+    cat: std({ metalness: .42, roughness: .24, envMapIntensity: 1.25 }), piano: std({ metalness: .1, roughness: .07, envMapIntensity: 1.5 }), karbon: std({ map: tex.karbon || null, metalness: .25, roughness: .36, envMapIntensity: .9 }),
     polos: std({ metalness: 0, roughness: .62, envMapIntensity: .8 }), kilap: std({ metalness: .85, roughness: .26, envMapIntensity: 1.5 }),
     kaca: new THREE.MeshStandardMaterial({ color: 0x0a1112, metalness: .2, roughness: .05, envMap: env, envMapIntensity: 1.6, transparent: true, opacity: .50, depthWrite: false }), mika: new THREE.MeshStandardMaterial({ color: 0x20262a, metalness: .3, roughness: .04, envMap: env, envMapIntensity: 1.8, transparent: true, opacity: .22, depthWrite: false }),
     merah: new THREE.MeshBasicMaterial({ color: 0x9c120b }), drl: new THREE.MeshBasicMaterial({ color: 0xeaf4ff }), stiker: new THREE.MeshStandardMaterial({ map: tex.stiker, transparent: true, depthWrite: false, roughness: .4, envMap: env, polygonOffset: true, polygonOffsetFactor: -2 }), layar: new THREE.MeshBasicMaterial({ map: tex.layar, color: 0xb8b8b8 }), gauge: new THREE.MeshBasicMaterial({ map: gtex }),
@@ -41,8 +41,8 @@ function assemble(src, env, spec) {
   };
   const LUAR = new Set(['alkantara', 'kulit']); const main = make('bodi', true), ref = make('bodi_jauh', false);
   const view = inside => { for (const o of main.shell.children) if (o.name === 'kaca' || o.name === 'mika') o.visible = !inside; for (const o of main.cabin.children) if (o.isMesh) o.visible = inside || LUAR.has(o.name); for (const o of main.spin.children) o.visible = inside || LUAR.has(o.name); }; view(false);
-  return { ...main, ref, view, setEnv: e => { env = e; for (const m of Object.values(M)) if (m.envMap) m.envMap = e; }, lampR: M.merah, spion: [M.spion, M.spionluar], cockpit: { spin: main.spin, g: cv.getContext('2d'), tex: gtex, putar: spec.cockpit.putar, jam: JAM[spec.id], eye: new THREE.Vector3(mata[0], mata[1] - cg, mata[2] + off) },
-    buang() { const T = new Set(); src.traverse(o => o.geometry?.dispose()); for (const m of Object.values(M)) { for (const k in m) if (m[k]?.isTexture && m[k] !== env && !m[k].isRenderTargetTexture) T.add(m[k]); m.dispose(); } T.forEach(t => t.dispose()); } };
+  return { ...main, ref, view, setEnv: e => { env = e; for (const m of Object.values(M)) if (m?.envMap) m.envMap = e; }, redup: f => { if (Math.abs(f - (M.f ?? 1)) < .01) return; M.f = f; for (const m of Object.values(M)) if (m?.envMap) { m.userData.e ??= m.envMapIntensity; m.envMapIntensity = m.userData.e * f; } }, lampR: M.merah, spion: [M.spion, M.spionluar], cockpit: { spin: main.spin, g: cv.getContext('2d'), tex: gtex, putar: spec.cockpit.putar, jam: JAM[spec.id], eye: new THREE.Vector3(mata[0], mata[1] - cg, mata[2] + off) },
+    buang() { const T = new Set(); src.traverse(o => o.geometry?.dispose()); for (const m of Object.values(M)) { if (!m.isMaterial) continue; for (const k in m) if (m[k]?.isTexture && m[k] !== env && !m[k].isRenderTargetTexture) T.add(m[k]); m.dispose(); } T.forEach(t => t.dispose()); } };
 }
 
 // Jam digambar per mobil: js/jam/<id>.js. latar(g) sekali, hidup(g, data) tiap ~15x per detik.

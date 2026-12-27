@@ -150,6 +150,35 @@ for i in range(1, 10):                                # lengkung di antara kaki
         for s in (-1, 1): f = lambda t: Vector(((-1 + 2 * t) * hw(34) * .86 if u[0] else s * hw(33 * math.sin(math.pi * t)), 33 * math.sin(math.pi * t), (-1 + 2 * t) * hw(34) * .86 if u[1] else s * hw(33 * math.sin(math.pi * t)))); k.tab(f((i - 1) / 9), f(i / 9), .5, ORA, 4, e=.3, tutup=False)
 k.box((-9.5, 143, -9.5), (9.5, 145, 9.5), PTH, .4, .5).box((-10, 145, -10), (10, 148.6, 10), (1, .86, .62), .9, .4).box((-9.7, 148.6, -9.7), (9.7, 150, 9.7), PTH, .5, .4).box((-10, 150, -10), (10, 153.6, 10), (1, .86, .62), .9, .4).box((-9.4, 153.6, -9.4), (9.4, 156, 9.4), PTH, .5, .6); [k.box((s * 10.02 - .05 if u else -10, y, -10 if u else s * 10.02 - .05), (s * 10.02 + .05 if u else 10, y + .25, 10 if u else s * 10.02 + .05), PTH, .3) for s in (-1, 1) for u in (0, 1) for y in (146.6, 151.6)]
 k.tab((0, 246, 0), (0, 249, 0), 4.2, PTH, 12, 5.2, e=.45).tab((0, 249, 0), (0, 252.4, 0), 5.2, (1, .86, .62), 12, e=.9).tab((0, 252.4, 0), (0, 254, 0), 5.2, PTH, 12, 3.6, e=.45); [k.tab((0, a, 0), (0, b, 0), r, c, 6, r2, e=.4) for a, b, r, r2, c in ((254, 270, 1.6, 1.5, ORA), (270, 286, 1.5, 1.3, PTH), (286, 302, 1.2, 1.0, ORA), (302, 318, .9, .7, PTH), (318, 333, .6, .3, ORA))]; k.bola((0, 333, 0), 1.0, (1, .05, .03), 1).box((-26, 0, -20), (26, 14, 20), (.5, .48, .45), 0, .4).box((-24, 2, 20), (24, 12, 20.2), (1, .85, .6), .7); k.selesai('menara', 6, False)
+# ---------- Odaiba: palem, bianglala, bola gedung TV, perahu ----------
+k = K(); BT_ = [Vector((.35 * math.sin(t * 1.2), t * 6.6, 0)) for t in np.linspace(0, 1, 7)]; [k.tab(p_, q_, .21 - .012 * i, (.23, .17, .115) if i % 2 else (.19, .14, .09), 7, .23 - .012 * (i + 1), tutup=False) for i, (p_, q_) in enumerate(zip(BT_, BT_[1:]))]; TP = BT_[-1]; k.bola(TP, .32, (.16, .12, .06), kasar=.05)
+for i in range(17):
+    a = i * 2.4 + R.normal(0, .12); u = Vector((math.cos(a), 0, math.sin(a))); w = Vector((-u.z, 0, u.x)); naik = (.75, .35, .05)[i % 3] + R.normal(0, .06); pj = 2.5 + .5 * R.random(); T0 = [TP + u * (pj * t) + Vector((0, naik * pj * t - 1.45 * pj * t * t * .62, 0)) for t in (0, .22, .48, .75, 1)]; c = hsv(.26 + R.normal(0, .012), .62, .11 + .08 * R.random())
+    for h, (e, g) in enumerate(zip(T0, T0[1:])):
+        la, lb = (.10, .36, .42, .30)[h], (.36, .42, .30, .03)[h]
+        for sg_ in (-1, 1): t = bmesh.new(); z = [t.verts.new(o) for o in (e, e + w * sg_ * la - Vector((0, la * .55, 0)), g + w * sg_ * lb - Vector((0, lb * .55, 0)), g)]; t.faces.new(z if sg_ > 0 else z[::-1]); k._masuk(t, tuple(v * (1 if sg_ > 0 else .8) for v in c), 0, False)
+k.box((-.6, 0, -.6), (.6, .08, .6), (.10, .07, .05)); k.selesai('palem', 1.8)
+k = K(); RD, NG = 46., 32; LK = lambda a, r, z: Vector((math.sin(a) * r, math.cos(a) * r, z)); PTH = (.80, .82, .84)      # roda, pusat di (0,0,0)
+for i in range(NG * 2):
+    a, b = i * math.pi / NG, (i + 1) * math.pi / NG
+    for z in (-1.6, 1.6): k.tab(LK(a, RD - 2, z), LK(b, RD - 2, z), .28, PTH, 4, tutup=False)
+    if i % 2 == 0: k.tab(LK(a, RD - 2, -1.6), LK(a, RD - 2, 1.6), .16, PTH, 4, tutup=False); k.tab(LK(a, RD - 7, 0), LK(a + 2 * math.pi / NG, RD - 7, 0), .2, PTH, 4, tutup=False)
+for i in range(NG):
+    a = i * 2 * math.pi / NG; [k.tab(LK(a, 1.6, z * 1.6), LK(a, RD - 2, z), .11, PTH, 3, tutup=False) for z in (-1.6, 1.6)]
+    if i % 2 == 0: [k.tab(LK(a, r0, 1.75), LK(a, r1, 1.75), .17, hsv(h_, .75, 1.), 3, e=1, tutup=False) for r0, r1, h_ in ((5, 16, .92), (17, 28, .58), (29, 42, .50))]
+    [k.box((LK(a, RD + 1.1, 0) - Vector((.95, 1.15, .95)))[:], (LK(a, RD + 1.1, 0) + Vector((.95, .1, .95)))[:], hsv((i % 8) / 8, .72, .62), 0, .15), k.box((LK(a, RD + 1.1, 0) + Vector((-.88, .08, -.88)))[:], (LK(a, RD + 1.1, 0) + Vector((.88, 1.0, .88)))[:], (.9, .92, .95), .35, .12)]
+for i in range(72): a = i * math.pi / 36; k.bola(LK(a, RD - 2, 1.95), .30, hsv(.90 + .25 * math.sin(a) ** 2 if i % 3 else .13, .6, 1.), 1, n=0) if i % 1 == 0 else None
+k.tab((0, 0, -3.2), (0, 0, 3.2), 2.1, PTH, 12).tab((0, 0, 3.2), (0, 0, 3.4), 1.6, (1, .55, .8), 12, e=1).tab((0, 0, -3.4), (0, 0, -3.2), 1.6, (1, .55, .8), 12, e=1); k.selesai('bianglala', 2, False)
+k = K()                                               # kaki & peron bianglala, tanah y=0, poros y=52
+for z in (-1, 1):
+    for x in (-1, 1): k.tab((x * 19, 0, z * 9), (0, 52, z * 3.6), 1.0, PTH, 8, .7); k.box((x * 19 - 2, 0, z * 9 - 2), (x * 19 + 2, 1.2, z * 9 + 2), (.4, .4, .4), 0, .1)
+    k.tab((-10.3, 24, z * 6.5), (10.3, 24, z * 6.5), .5, PTH, 6)
+k.box((-13, 0, -6.5), (13, 1.6, 6.5), (.36, .37, .39), 0, .15).box((-12, 1.6, 3.2), (12, 5.2, 6), (.55, .57, .6), 0, .1).box((-11.4, 2.1, 6), (11.4, 4.4, 6.06), (1, .84, .6), .8).box((-13, 5.2, 2.6), (13, 5.5, 7.4), (.75, .1, .25), 0, .05); [k.box((-12.8 + i * 3.2, 5.52, 7.2), (-10.4 + i * 3.2, 5.9, 7.4), hsv(i / 8, .7, 1.), 1) for i in range(8)]; k.selesai('bianglalakaki', 3)
+k = K(); TI = (.56, .57, .60); t = bmesh.new(); bmesh.ops.create_uvsphere(t, u_segments=28, v_segments=18, radius=13.); k._masuk(t, TI, 0, True)      # bola titanium raksasa
+for i in range(28): a = i * math.pi / 14; k.box((math.cos(a) * 13.06 - .5, -.75, math.sin(a) * 13.06 - .5), (math.cos(a) * 13.06 + .5, .75, math.sin(a) * 13.06 + .5), (1, .88, .66), .85, 0)
+[k.tab((0, y, 0), (0, y + .18, 0), r, (.30, .31, .33), 28) for y, r in ((2.0, 13.0), (-2.2, 13.0), (7.2, 10.95), (-7.2, 10.95))]; k.selesai('bolatv', 4, False)
+k = K(); HL = (.045, .035, .03)                       # perahu makan malam dengan lampion
+k.loft([[(x * w, y, z) for x, y in ((-1, yb + .5), (-.72, .0), (.72, .0), (1, yb + .5))] for z, w, yb in ((-9, 1.4, .8), (-6, 2.1, .5), (4, 2.2, .5), (8, 1.4, .9), (10, .25, 1.6))], HL); k.box((-1.8, 1.0, -7), (1.8, 2.5, 5.5), (1, .80, .50), .75).box((-2.2, 2.5, -7.6), (2.2, 2.75, 6.2), (.10, .055, .04), 0, .08); [k.box((s_ * 1.8 - .04, 1.0, -7 + i * 1.56 - .06), (s_ * 1.8 + .04, 2.5, -7 + i * 1.56 + .06), HL) for s_ in (-1, 1) for i in range(9)]; [k.bola((s_ * 2.15, 2.2, -7 + i * 1.2), .24, (1, .16, .06), 1, (1, 1.2, 1)) for s_ in (-1, 1) for i in range(11)]; k.selesai('perahu', 1., False)
 hdr, raw, off = {}, [], 0
 for n, (v, f) in P.items():
     sc = 32000 / np.abs(v[:, :3]).max(); b = [np.round(v[:, :3] * sc).astype('<i2'), np.round(v[:, 3:6] * 127).astype('i1'), np.round(v[:, 6:10] * 255).astype('u1'), f.astype('<u2').reshape(-1)]; e = []

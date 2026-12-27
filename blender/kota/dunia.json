@@ -1,0 +1,15 @@
+{
+ "ket": "Tata letak dunia gabungan. geser = posisi asal zona di koordinat dunia (x timur, z selatan, meter). Pintu dalam koordinat LOKAL zona, tepat di batas wil; yaw arah KELUAR: (sin yaw, cos yaw); w setengah lebar aspal.",
+ "zona": {
+  "shibuya": {"geser": [0, 0], "pintu": {"timur": {"x": 290, "z": 120, "yaw": 1.6, "w": 17}, "tenggara": {"x": 290, "z": 229, "yaw": 0.795, "w": 14}}},
+  "ginza": {"geser": [1250, 60], "pintu": {"barat": {"x": -345, "z": -1.4, "yaw": -1.584, "w": 11}, "timur": {"x": 345, "z": 2.1, "yaw": 1.562, "w": 11}}},
+  "odaiba": {"geser": [1250, 1200], "pintu": {"utara": {"x": 345, "z": -300, "yaw": 3.1416, "w": 9}, "barat": {"x": -420, "z": 14, "yaw": -1.41, "w": 12}, "arena": {"x": 420, "z": 85, "yaw": 1.5708, "w": 7.2}}},
+  "arena": {"geser": [1900, 1260], "pintu": {"barat": {"x": -120, "z": 0, "yaw": -1.5708, "w": 8}}}
+ },
+ "tol": {
+  "roppongi": {"dari": ["shibuya", "timur"], "ke": ["ginza", "barat"], "jenis": "terowongan"},
+  "pelangi": {"dari": ["ginza", "timur"], "ke": ["odaiba", "utara"], "jenis": "jembatan"},
+  "wangan": {"dari": ["odaiba", "barat"], "ke": ["shibuya", "tenggara"], "jenis": "layang"},
+  "arena": {"dari": ["odaiba", "arena"], "ke": ["arena", "barat"], "jenis": "darat"}
+ }
+}

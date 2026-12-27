@@ -6,7 +6,7 @@ WARNA.update(oranye2=(.72, .16, .01), titanium=(.42, .37, .32), piano=(.006, .00
 GRUP = {'spion': 'spion', 'spionluar': 'spionluar', **{k: 'polos' for k in ('hitam', 'gelap', 'abu', 'jahit', 'kuning', 'sabuk', 'oranye', 'merah2', 'ban', 'kaliper')}, **{k: 'kilap' for k in ('krom', 'velg', 'cakram')}, 'gauge': 'gauge', 'oranye2': 'polos', 'titanium': 'kilap'}; GRUP.update(M.GRUP)
 B, K = M.rakit_mobil(.013); print('rakit', round(time.time() - t0, 1), flush=True)
 N = {'bodi': (B, (0, 0, 0)), 'kabin': (M.rakit_kabin(), (0, 0, 0)), 'setir': (M.setir(), (0, 0, 0)), 'roda_depan': (M.roda(1), (0, 0, 0)), 'roda_belakang': (M.roda(0), (0, 0, 0)), 'kaliper_depan': ({'kaliper': [M.kaliper(1)]}, (0, 0, 0)), 'kaliper_belakang': ({'kaliper': [M.kaliper(0)]}, (0, 0, 0))}
-KUNCI = {'cat', 'karbon', 'kaca', 'hitam', 'krom', 'mika', 'abu', 'drl'}; tmp = tempfile.mkdtemp(); jobs = []; P = []
+KUNCI = {'cat', 'piano', 'karbon', 'kaca', 'hitam', 'krom', 'mika', 'abu', 'drl'}; tmp = tempfile.mkdtemp(); jobs = []; P = []
 def las(v, f, n, u): # gabungkan titik kembar
     k = np.round(np.hstack([v / 1e-4, n * 40, u * 2000])).astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); f = inv.reshape(-1)[f]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; return v[i], f, n[i], u[i]
 for node, (D, _) in N.items():

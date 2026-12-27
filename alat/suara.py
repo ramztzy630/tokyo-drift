@@ -1,5 +1,5 @@
 """Sintesis mesin per mobil: ledakan per silinder -> header -> peredam -> ujung knalpot, plus intake, turbulensi, dan mekanis.
-python alat/suara.py [umum|gt3rs|sf90|senna|zonda ...]. Tiap titik putaran jadi loop mulus (gas dan lepas gas).
+python alat/suara.py [umum|gt3rs|sf90|senna|zonda|turbos|p1 ...]. Tiap titik putaran jadi loop mulus (gas dan lepas gas).
 Berkas model/suara-<id>.bin = [u32 panjang json][json][int16...] di-deflate."""
 import numpy as np, json, zlib, sys, os
 from scipy.signal import lfilter, butter, sosfilt
@@ -14,6 +14,10 @@ MESIN = {
   'senna': dict(bank=[0, 0, 1, 1, 0, 0, 1, 1], pipa=[.48, .55, .44, .58, .51, .46, .57, .50], beda=.16, jarak=.0009, limit=8300, dorong=2.3, sub=1.6, reso=[(74, 1.5, 1.2, -.4), (118, 1.8, .8, 0), (240, 2.2, 1.4, 0), (480, 2.2, 2.4, .5), (980, 2.4, 1.9, 1.2), (1900, 2.8, .7, 1.3)], jerit=(1050, 2300, 1.7), garang=1.35, hisap=.62, desis=.09, gir=.05, setengah=.60),
   # V12 6.0 balap tanpa peredam: jeritan tinggi berlapis
   'zonda': dict(bank=[0, 1] * 6, pipa=[.55, .58, .52, .60, .56, .53, .59, .57, .54, .61, .55, .58], beda=.05, jarak=.0004, limit=8000, dorong=1.9, sub=1.1, reso=[(105, 1.6, .9, -.4), (210, 2, 1.1, 0), (420, 2.6, 1.1, .2), (860, 3, 1.0, .6), (1700, 3, .7, 1.1), (3100, 3.2, .4, 1.2)], jerit=(2100, 4000, 1.9), garang=1.5, hisap=.50, desis=.05, gir=.13, setengah=.18),
+  # 911 Turbo S: flat-6 twin-turbo, pipa pendek & knalpot teredam turbo: dengung rendah tebal, desis udara turbo kuat, sedikit jerit
+  'turbos': dict(bank=[0, 1, 0, 1, 0, 1], pipa=[.86, .92, .82, .96, .88, .84], beda=.06, jarak=.0011, limit=7200, dorong=1.35, sub=2.3, reso=[(66, 1.6, 1.9, -.5), (108, 1.8, 2.0, -.2), (190, 2.2, 1.6, 0), (410, 2.6, .8, .2), (900, 3, .3, .5), (2100, 3, .22, .7)], jerit=(620, 1250, .5), garang=.62, hisap=.34, desis=.15, gir=.025, setengah=.42),
+  # P1: V8 3.8 flat-plane twin-turbo, satu knalpot titanium pendek di tengah: gonggongan tengah berongga, sengau di atas, dengung motor listrik
+  'p1': dict(bank=[0, 1, 0, 1, 1, 0, 1, 0], pipa=[.60, .66, .57, .69, .62, .59, .67, .63], beda=.11, jarak=.0007, limit=8300, dorong=2.0, sub=1.9, reso=[(88, 1.6, 1.3, -.4), (172, 2.2, 1.5, .1), (360, 2.8, .7, .1), (780, 2.8, 2.3, .8), (1500, 2.8, 1.3, .9), (2700, 3, .5, 1.0)], jerit=(1400, 2750, 1.2), garang=.85, hisap=.40, desis=.12, gir=.09, setengah=.40),
 }
 def res(x, f, q, g=1.):
     w = 2 * np.pi * f / SR; r = np.exp(-w / (2 * q)); return lfilter([g * (1 - r)], [1, -2 * r * np.cos(w), r * r], x)
@@ -76,7 +80,7 @@ if __name__ == '__main__':
             n = int(.6 * SR); t = np.arange(n) / SR; h = R.normal(0, 1, n) * np.exp(-t * 16); h = res(h, 85, 2) * 8 + res(h, 310, 5) * 8 + res(h, 1240, 9) * 7 + res(h, 2900, 12) * 5 + .3 * h; put('tabrak', h / np.abs(h).max() * .9)
             put('desis', periodik(lambda F: (F > 1800) / (1 + (F / 7000) ** 4), 1.2, 21) * .2); n = int(.10 * SR); t = np.arange(n) / SR; q = R.normal(0, 1, n) * np.exp(-t * 90); q = res(q, 420, 4) * 8 + res(q, 1650, 7) * 8 + res(q, 3300, 9) * 5; put('klik', q / np.abs(q).max() * .6)
         else:
-            M = MESIN[id]; T = M['limit']; r0 = 950; ON = [r0, *np.round(np.linspace(1700, T - 80, 9), -1).astype(int).tolist()]; OFF = [r0, *np.round(np.linspace(2200, T - 80, 6), -1).astype(int).tolist()]; f0, ks = dict(gt3rs=(92, .30), sf90=(78, .24), senna=(70, .45), zonda=(104, .40))[id]
+            M = MESIN[id]; T = M['limit']; r0 = 950; ON = [r0, *np.round(np.linspace(1700, T - 80, 9), -1).astype(int).tolist()]; OFF = [r0, *np.round(np.linspace(2200, T - 80, 6), -1).astype(int).tolist()]; f0, ks = dict(gt3rs=(92, .30), sf90=(78, .24), senna=(70, .45), zonda=(104, .40), turbos=(64, .34), p1=(84, .36))[id]
             for k, L in (('on', ON), ('off', OFF)):
                 for r in L: x = loop(M, r, (1. if k == 'on' else .12) if r > 1000 else (.35 if k == 'on' else .10), 1.5 if r < 1500 else 1.05); put(k, x * .22, rpm=r)
             [put('pop', ledak(i, f0, ks) * .5) for i in range(4)]; [put('dar', dar(f0, ks) * .6) for i in range(2)]; [put('beruntun', berondong(f0, ks) * .5) for i in range(3)]

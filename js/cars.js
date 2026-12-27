@@ -73,7 +73,42 @@ export const ZONDA = {
   gears: [2.92, 2.12, 1.66, 1.35, 1.13, 0.96], final: 3.12, reverse: 3.0,
   eff: 0.94, shiftTime: 0.035, clutchCap: 1300, brake: { f: 5400, r: 3500, hand: 3600 }, drive: { rear: 1 },
 };
-export const CARS = { gt3rs: GT3RS, sf90: SF90, senna: SENNA, zonda: ZONDA };
+// 911 Turbo S (992): flat-6 3.745 cc twin-turbo, 650 PS @6.750, 800 Nm @2.500-4.000, AWD mekanis (PTM).
+// motor.depan di sini BUKAN motor listrik: bagian tenaga mesin yang disalurkan ke as depan. "curve" adalah sisanya ke as belakang; di 6.750 putaran jumlahnya 385 + 95 kW = 650 PS.
+export const TURBOS = {
+  id: 'turbos', hud: { aksen: '#e9dfc8' }, nama: '911 Turbo S', merek: 'Porsche', info: '650 PS · AWD · 1.640 kg',
+  look: { cat: { color: [.275, .250, .205], metalness: .02, roughness: .24, envMapIntensity: 1.0 } },
+  cockpit: { setir: [.36, .808, .185, .36], mata: [.36, 1.088, -.40], putar: 4.2 },
+  suara: { garang: .5, turbo: 1.25 }, knalpot: [[.415, .272, -2.27], [.532, .272, -2.27]],
+  acuan: { t100: 2.7, t200: 8.9, qm: 10.5, top: 330, rem: [100, 31.5], df: [280, 170] },
+  mass: 1640 + 75, wheelbase: 2.450, trackF: 1.583, trackR: 1.600, frontWeight: 0.39, cgH: 0.455,
+  inertia: [2080, 2070, 520], half: [0.95, 0.655, 2.268],
+  tyre: { rF: 0.343, rR: 0.361, muF: 1.46, muR: 1.46, lat: 0.9, load: 0.055, C: 1.45, Lx: 0.268, Ly: 0.38, iW: 1.7 },
+  susp: { kF: 80e3, kR: 130e3, cF: 6.8e3, cR: 9.8e3, arbF: 31e3, arbR: 22e3, travel: 0.095 },
+  aero: { cda: 1.02, clF: 0.16, clR: 0.29 },
+  engine: { idle: 800, limit: 7200, inertia: 0.15, turbo: 1.45, curve: [[0, 140], [1000, 260], [1500, 390], [2000, 540], [2500, 640], [4000, 640], [4500, 632], [5000, 612], [6000, 580], [6750, 545], [7200, 480], [7500, 330]] },
+  motor: { depan: { nm: 150, rasio: 9.6, kw: 80 } },
+  gears: [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], final: 3.02, reverse: 5.2,
+  eff: 0.845, shiftTime: 0.06, clutchCap: 1500, brake: { f: 5700, r: 3200, hand: 3900 }, drive: { rear: 1 },
+};
+// P1: V8 3.8 twin-turbo 737 PS @7.500 & 720 Nm @4.000 + motor listrik 179 PS/260 Nm lewat gearbox = 916 PS ke roda belakang; bobot isi 1.490 kg; gaya tekan 600 kg @257 km/j (mode Race)
+export const P1 = {
+  id: 'p1', hud: { aksen: '#ff8a1e' }, nama: 'P1', merek: 'McLaren', info: '916 PS · RWD hybrid · 1.490 kg',
+  look: { cat: { color: [.74, .185, .008], metalness: .08, roughness: .22, envMapIntensity: 1.0 } },
+  cockpit: { setir: [.37, .735, .285, .34], mata: [.37, .975, -.17], putar: 4.0 },
+  suara: { garang: .65, turbo: 1.35, listrik: .8 }, knalpot: [[0, .548, -2.08]],
+  acuan: { t100: 2.8, t200: 6.8, qm: 9.8, top: 350, rem: [200, 116], df: [257, 600] },
+  mass: 1490 + 75, wheelbase: 2.670, trackF: 1.658, trackR: 1.604, frontWeight: 0.42, cgH: 0.42,
+  inertia: [1950, 2150, 480], half: [0.973, 0.594, 2.294],
+  tyre: { rF: 0.327, rR: 0.3485, muF: 1.52, muR: 1.63, lat: 0.9, load: 0.055, C: 1.45, Lx: 0.27, Ly: 0.37, iW: 1.6 },
+  susp: { kF: 100e3, kR: 126e3, cF: 7.5e3, cR: 9.5e3, arbF: 38e3, arbR: 20e3, travel: 0.085 },
+  aero: { cda: 1.05, clF: 0.74, clR: 1.18 },
+  engine: { idle: 950, limit: 8300, inertia: 0.12, turbo: 1.6, curve: [[0, 150], [1000, 280], [2000, 450], [3000, 640], [4000, 720], [5500, 715], [6500, 705], [7500, 690], [8000, 610], [8500, 430]] },
+  motor: { belakang: { nm: 260, kw: 132 } },
+  gears: [3.98, 2.61, 1.91, 1.48, 1.16, 0.91, 0.69], final: 3.31, reverse: 3.5,
+  eff: 0.90, shiftTime: 0.06, clutchCap: 1700, brake: { f: 2250, r: 1400, hand: 3900 }, drive: { rear: 1 },
+};
+export const CARS = { gt3rs: GT3RS, sf90: SF90, senna: SENNA, zonda: ZONDA, turbos: TURBOS, p1: P1 };
 
 // Dua setelan. Drift = sudut setir lebih besar, ban belakang lebih licin, diff hampir terkunci.
 // Tingkat cengkeraman pilihan pemain: pengali ban depan/belakang, dan cengkeraman aspal basah.

@@ -8,3 +8,9 @@ export function medan(batas, [gw, gh, rs], SM, SJ) {
   };
   return { sdf: (x, z) => baca(SM, x, z), jalan: (x, z) => baca(SJ, x, z), tinggi };
 }
+
+/** Geser titik lajur (x,y,z,...) yang terlalu mepet tembok ke arah ruang bebas, lalu haluskan. sela = jarak minimum pusat mobil ke tembok */
+export function rapikan(p, n, sdf, sela = 1.25) {
+  let ada = false; const geser = new Float32Array(n * 2); for (let k = 0; k < n; k++) { let x = p[k * 3], z = p[k * 3 + 2]; if (!(sdf(x, z) < sela)) continue; ada = true; for (let i = 0; i < 14; i++) { const d = sdf(x, z); if (d >= sela) break; const gx = sdf(x + .6, z) - sdf(x - .6, z), gz = sdf(x, z + .6) - sdf(x, z - .6), l = Math.hypot(gx, gz); if (l < 1e-3) break; const s = Math.min(.5, sela - d + .05); x += gx / l * s; z += gz / l * s; } geser[k * 2] = x - p[k * 3]; geser[k * 2 + 1] = z - p[k * 3 + 2]; }
+  if (!ada) return false; const a = geser, u0 = a[0] || a[1], u1 = a[n * 2 - 2] || a[n * 2 - 1], b = new Float32Array(n * 2); for (let it = 0; it < 18; it++) { for (let k = 0; k < n; k++) for (let c = 0; c < 2; c++) { const m = (a[Math.max(0, k - 1) * 2 + c] + a[k * 2 + c] * 2 + a[Math.min(n - 1, k + 1) * 2 + c]) / 4; b[k * 2 + c] = Math.abs(m) > Math.abs(a[k * 2 + c]) ? m : a[k * 2 + c]; } a.set(b); } if (!u0) a[0] = a[1] = 0; if (!u1) a[n * 2 - 2] = a[n * 2 - 1] = 0; for (let k = 0; k < n; k++) { p[k * 3] += a[k * 2]; p[k * 3 + 2] += a[k * 2 + 1]; } return true;
+}

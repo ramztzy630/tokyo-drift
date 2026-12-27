@@ -25,4 +25,4 @@ if Y:
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; f, ax = plt.subplots(2, 2, figsize=(14, 7))
     for a, (k, y) in zip(ax.ravel(), Y.items()): a.specgram(y, NFFT=2048, Fs= SR, noverlap=1536, cmap='magma', vmin=-110, vmax=-35); a.set_ylim(0, 6000); a.set_title(k)
     plt.tight_layout(); plt.savefig(sys.argv[1], dpi=65)
-sys.exit(bad > 0)
+sys.exit(int(bad > 0))
