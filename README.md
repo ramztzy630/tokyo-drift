@@ -6,7 +6,7 @@ Purwarupa Fase 0 sampai 2 dari `PLAN.md`: tes FPS untuk HP, arena uji handling, 
 - `js/physics.js` simulasi mobil (480 langkah/detik), tidak bergantung pada three.js.
 - `js/cars.js` data mobil dan setelan Grip/Drift.
 - `js/world.js` arena, `js/carmesh.js` pemuat mobil + jam cockpit, `js/controls.js` sentuh/keyboard/gamepad, `js/fx.js` asap/jejak/suara, `js/bench.js` tes FPS.
-- `ref/` foto acuan GT3 RS.
+- Foto acuan mobil (`ref/`) tidak ikut di repo.
 - `blender/` model mobil: `bodi.py` permukaan, `potong.py` panel, `gt3rs.py` komponen luar dan roda, `kabin.py` interior, `ekspor.py` penyederhanaan + AO. `blender/buat.sh` membangun ulang `model/gt3rs.glb` (perlu `pip install bpy`, `npm install`).
 - `test/lihat.cjs` dan `test/dekat.cjs` memotret game untuk diperiksa.
 
